@@ -228,10 +228,11 @@ const INSTRUCTIONS: Record<BrokenStep, readonly string[]> = {
         "checkout of the ticket's branch with the ticket's own commits still on it.",
     ],
     merge: [
-        "It was being squashed onto the spec branch when the run was killed, so the squash may or may",
-        "not have landed. Leave the ticket's branch and worktree fit to be rebased and squashed",
-        "again. Do not go looking for the squash on the spec branch and do not put one there — afk",
-        "checks that itself, and the spec branch is not yours to touch.",
+        "Its squash onto the spec branch either failed or was killed part-way, and somebody may have",
+        "landed it by hand since, so the squash may or may not be there. Leave the ticket's branch and",
+        "worktree fit to be rebased and squashed again. Do not go looking for the squash on the spec",
+        "branch and do not put one there — afk checks that itself, and the spec branch is not yours",
+        "to touch.",
     ],
     gate: [
         "Its work is already on the spec branch, and the run was killed while the checks were running",

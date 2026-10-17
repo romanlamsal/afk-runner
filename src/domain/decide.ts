@@ -184,6 +184,11 @@ export const repairFor = (events: readonly LifecycleEvent[], ticket: number): Br
     if (last.step === "rebase" || last.step === "resolve") {
         return attempts(events, ticket, "rebase") < ATTEMPT_BUDGET ? last.step : undefined
     }
+    // A squash git refused, or one an operator has since landed by hand: the retry's trailer
+    // cross-check tells the two apart, so the log never has to (ADR-0043).
+    if (last.step === "merge") {
+        return attempts(events, ticket, "merge") < ATTEMPT_BUDGET ? "merge" : undefined
+    }
 
     return undefined
 }

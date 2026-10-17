@@ -1160,6 +1160,56 @@ describe("nextActions: recovering the merge track", () => {
         },
     )
 
+    it("should prepare a ticket whose merge failed", () => {
+        // given
+        const tickets = [ticket(10)]
+        const events = [event(10, "rebase", "ok"), event(10, "merge", "running"), event(10, "merge", "failed")]
+
+        // when
+        const actions = decide(tickets, events)
+
+        // then
+        expect(actions).toEqual([preparing(10, "merge")])
+    })
+
+    it("should merge a ticket the pass was sent to a failed merge for, so the cross-check can find it landed", () => {
+        // given — a squash an operator landed by hand after the merge failed reads as already on the branch
+        const tickets = [ticket(10)]
+        const events = [
+            event(10, "rebase", "ok"),
+            event(10, "merge", "running"),
+            event(10, "merge", "failed"),
+            event(10, "prepare", "running"),
+            event(10, "prepare", "ok"),
+        ]
+
+        // when
+        const actions = decide(tickets, events)
+
+        // then
+        expect(actions).toEqual([merging(10)])
+    })
+
+    it("should fail a ticket for good once the merge the pass bought has failed too", () => {
+        // given
+        const tickets = [ticket(10)]
+        const events = [
+            event(10, "rebase", "ok"),
+            event(10, "merge", "running"),
+            event(10, "merge", "failed"),
+            event(10, "prepare", "running"),
+            event(10, "prepare", "ok"),
+            event(10, "merge", "running"),
+            event(10, "merge", "failed"),
+        ]
+
+        // when
+        const actions = decide(tickets, events)
+
+        // then
+        expect(actions).toEqual([{ kind: "finish" }])
+    })
+
     it("should merge a ticket the pass was sent to a killed merge for, rather than rebase it again", () => {
         // given — the trailer cross-check inside the merge is what makes asking it twice harmless
         const tickets = [ticket(10)]
@@ -1463,6 +1513,11 @@ describe("repairFor", () => {
                 event(10, "rebase", "failed"),
             ],
             undefined,
+        ],
+        [
+            "a failed merge with a trip left",
+            [event(10, "rebase", "ok"), event(10, "merge", "running"), event(10, "merge", "failed")],
+            "merge",
         ],
         ["a failed setup, which is recut rather than repaired", [event(10, "setup", "failed")], undefined],
         ["a failed gate, which the gate-red sequence owns", red(10), undefined],
