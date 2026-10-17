@@ -29,7 +29,7 @@ import type { Manifest, Ticket } from "./manifest.ts"
  */
 
 /**
- * The two tracks a run is made of (CONTEXT.md). The view still says which one a ticket is on,
+ * The two tracks a run is made of (GLOSSARY.md). The view still says which one a ticket is on,
  * because the waiting derivation needs it; nothing in the layout reads it any more, since a row
  * spans every step whatever track it sits on (ADR-0031).
  */
@@ -55,7 +55,7 @@ export const TRAIL_STEPS: readonly Step[] = ["setup", "implement", ...MERGE_SIDE
  * The weights a step is carried at, which is what makes a row answer three questions at once: what
  * has happened to this ticket, what is happening to it now, and what is still ahead of it.
  *
- * There are four of them, and the fourth is *Interrupted* (CONTEXT.md): a step the log left running
+ * There are four of them, and the fourth is *Interrupted* (GLOSSARY.md): a step the log left running
  * that nothing is behind any more. ADR-0030 refused it because telling it from a step that is
  * happening took the driver's live action set, which is knowledge no reader of the run directory
  * has. The run lock is that knowledge written down (ADR-0034): with no live holder of the run, every
@@ -146,7 +146,7 @@ export type BoardRow = {
     quiet: boolean
     /**
      * What a ticket not yet attempted is blocked by: each ticket of the spec it is blocked
-     * by whose gate has not gone green, in the order the manifest lists them (CONTEXT.md, *Blocked*).
+     * by whose gate has not gone green, in the order the manifest lists them (GLOSSARY.md, *Blocked*).
      * Empty for a ticket the run has attempted, a skipped one included — its step is what the row
      * ends with, or its death — and for one whose every blocker is verified.
      *

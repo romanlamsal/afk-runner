@@ -262,7 +262,7 @@ const rowEndSpan = (row: BoardRow): Span | undefined => {
         return { text: elapsedText(row.elapsed), role: row.quiet ? "quiet" : "plain" }
     }
     // A blocked ticket has never been attempted, so it has no running step and no figure beside it
-    // to give way to (CONTEXT.md, *Blocked*).
+    // to give way to (GLOSSARY.md, *Blocked*).
     return row.blockedBy.length === 0
         ? undefined
         : plain(`blocked by ${row.blockedBy.map(blocker => `#${blocker}`).join(" ")}`)

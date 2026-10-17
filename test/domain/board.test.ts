@@ -638,7 +638,7 @@ describe("boardOf: how long the running step has been going", () => {
 
 /**
  * What a ticket not yet attempted is blocked by: each blocker of the spec whose gate has not gone
- * green, as the manifest names it (CONTEXT.md, *Blocked*).
+ * green, as the manifest names it (GLOSSARY.md, *Blocked*).
  */
 describe("boardOf: what a ticket is blocked by", () => {
     const blockedBy = (manifest: Manifest, events: readonly LifecycleEvent[], number: number, live = true) =>

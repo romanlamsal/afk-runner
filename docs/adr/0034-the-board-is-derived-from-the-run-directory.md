@@ -74,7 +74,7 @@ is a separate question, answered from what the step itself wrote and carried by 
   watch asks who holds the run on every wake, tick included, since a run ends by letting its lock go
   and no change to the log says so. With nobody holding it, every step the log left running belongs
   to a process that went with the run that started it, so `STEP_STATES` takes a fourth weight and the
-  trail draws those steps `interrupted` — CONTEXT.md's own word for them, which ADR-0030 kept in the
+  trail draws those steps `interrupted` — GLOSSARY.md's own word for them, which ADR-0030 kept in the
   domain and off the board because only the driver could tell it. The lock is that knowledge written
   into the run directory, so `--board-only`, the runner and a replay's closing frame all draw it. An
   interrupted step carries no elapsed figure and claims no silence: both are questions about a step

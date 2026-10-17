@@ -241,5 +241,5 @@ and recovery rule is asserted; the assembled run driven through fake ports; and 
 contract suite, run against the fake and against real git. The tracker and agent adapters have fakes
 and no real counterpart, knowingly.
 
-`CONTEXT.md` is the glossary — read it before naming anything. `docs/adr/` holds the decisions and
+`GLOSSARY.md` is the glossary — read it before naming anything. `docs/adr/` holds the decisions and
 why they were made.

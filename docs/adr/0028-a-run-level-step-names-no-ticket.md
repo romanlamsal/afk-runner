@@ -37,7 +37,7 @@ opens the pull request anyway, prose or none — the log records attempts, not v
   worth of consumption, and ADR-0027's whole point is that the log is where a profile gets dialled
   from. An agent nobody can account for is an agent nobody can make cheaper.
 - **Give the event the spec number in the ticket field.** Rejected, and this is the one that would
-  have hurt. A spec is not a ticket (`CONTEXT.md`), and worse, `statusOf` would then return the
+  have hurt. A spec is not a ticket (`GLOSSARY.md`), and worse, `statusOf` would then return the
   pull-request event for a ticket numbered the same as the spec, which `verified()` reads — so a
   verified ticket could silently stop being verified. The collision is unlikely and the failure is
   catastrophic, which is the worst combination.
