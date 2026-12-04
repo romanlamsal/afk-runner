@@ -12,6 +12,16 @@ const COMMANDS = {
 } as const
 
 /**
+ * What every unattended agent is told about being alone. The run does not stop for a question: a
+ * guess that is reported is recoverable by a reviewer, a stalled run is not.
+ */
+const UNATTENDED = [
+    "Nobody is at the terminal and nobody answers. Never ask and never wait: where something is",
+    "ambiguous, pick the most plausible option and report what you chose. Stop and say so only",
+    "where no sensible guess exists.",
+] as const
+
+/**
  * The planner's last step, which is the commands the afkonfig leaves to it. A pinned one is named
  * rather than left out, so that the one it does derive fits it — the same package manager, the same
  * workspace — and so that it is not derived a second time (ADR-0039).
@@ -51,16 +61,16 @@ export const plannerPrompt = (spec: number, pinned: Pinned): string =>
         "checked.",
         "",
         "Steps:",
-        "1. Read this repository's own documentation of its conventions before anything else —",
-        "   how it records that an issue belongs to a spec, how it records that one issue blocks",
-        "   another, and what its triage labels mean. Its conventions win over any you know.",
-        `2. Find the issues that belong to #${spec} by those conventions. Native sub-issues are one`,
-        "   convention among several: a task list in the spec's body and a reference line in each",
-        "   ticket's body are just as common. Do not assume which one this repository uses.",
+        "1. Read this repository's own documentation before anything else — what its triage labels",
+        "   mean, and anything it says about how issues relate. Its conventions win over any you",
+        "   know.",
+        `2. Find the issues that belong to #${spec}. Native sub-issues are the primary record. Where`,
+        "   they are missing, make an educated guess from the issues' metadata and contents.",
         "3. Consider only the tickets that are still open, and drop any whose labels mark it as work",
         "   an agent must not take.",
-        "4. Recover each remaining ticket's blockers by the same conventions, and keep only the ones",
-        "   that are themselves tickets of this spec. A ticket stating none is blocked by nothing.",
+        "4. Recover each remaining ticket's blockers: native issue dependencies first, otherwise an",
+        "   educated guess from the issues' metadata and contents. Keep only the blockers that are",
+        "   themselves tickets of this spec. A ticket with none is blocked by nothing.",
         ...commandsStep(pinned),
         "",
         "Report the manifest as structured output and nothing else. Change no file, and write",
@@ -72,19 +82,23 @@ export const plannerPrompt = (spec: number, pinned: Pinned): string =>
  * must do beyond the ticket is run `verify` on its own work before it reports — the cheap place to
  * catch work that does not build, rather than the serial merge track (ADR-0015).
  *
- * It is told nothing about the spec branch, because it never touches one: afk rebases and merges.
+ * It is told the commit its worktree was cut from, and nothing else about the spec branch, because
+ * it never touches one: afk rebases and merges. The base is the fixed point of its review.
  */
 export const implementerPrompt = ({
     spec,
     ticket,
     title,
     branch,
+    baseSha,
     verify,
 }: {
     spec: number
     ticket: number
     title: string
     branch: string
+    /** The commit the worktree was cut from, which the review is made since. */
+    baseSha: string
     verify: string
 }): string =>
     [
@@ -94,9 +108,14 @@ export const implementerPrompt = ({
         "Read this repository's own documentation of how it wants code and tests written",
         "before you write any.",
         "",
+        ...UNATTENDED,
+        `The test seams are pre-agreed in spec #${spec}: read it. Those are the seams for tdd.`,
+        "",
         "Then:",
         `1. Implement the ticket per the skill, and commit your work on ${branch}. ` +
-            "mattpocock-skills:code-review is the correct skill to run a code review. " +
+            "At the end of the skill, run the review with `/mattpocock-skills:code-review`, not with " +
+            "any other skill of that name. " +
+            `Review since ${baseSha}; what it was meant to do is ticket #${ticket}, of spec #${spec}. ` +
             "Fix the findings you can autonomously fix - comment the unfixable findings in the ticket's issue on the issue tracker. " +
             "Several commits are fine.",
         `2. Run \`${verify}\` and act on what it says. Fix what you broke, and commit the fix.`,
@@ -180,8 +199,7 @@ export const resolverPrompt = ({
     verify: string
 }): string =>
     [
-        `/mattpocock-skills:resolving-merge-conflicts A rebase of ${branch} onto ${onto} has stopped on a conflict. 
-        The branch carries ticket`,
+        `A rebase of ${branch} onto ${onto} has stopped on a conflict. The branch carries ticket`,
         `#${ticket} of spec #${spec}: ${title}.`,
         "",
         "You are in that branch's own worktree, with the rebase in progress. Resolve it:",
@@ -277,8 +295,7 @@ export const preparerPrompt = ({
         "Touch no other worktree and no other branch — the spec branch above all, which has one",
         "writer and it is not you. Do not push, and write nothing to the issue tracker.",
         "",
-        "Never wait for anybody: nobody is at the terminal. Where you cannot put something right, say",
-        "so and stop.",
+        ...UNATTENDED,
         "",
         "Report what you found and what you changed.",
     ].join("\n")

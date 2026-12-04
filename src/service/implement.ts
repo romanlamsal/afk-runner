@@ -81,6 +81,7 @@ export const createImplementService =
                     ticket,
                     title: listed.ticket.title,
                     branch,
+                    baseSha,
                     verify: manifest.verify,
                 }),
                 root,
