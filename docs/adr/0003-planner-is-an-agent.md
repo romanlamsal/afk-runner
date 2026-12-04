@@ -6,13 +6,12 @@ status: accepted
 
 The manifest's tickets and their blocked-by edges are the entire schedule: every scheduling decision
 the runner makes derives from them. **Both** are repository conventions, not tracker features.
-Which issues belong to a spec is recorded as native sub-issues in one repository, as a task list in
-the spec's body in another, and as a `Part of #<spec>` line in each ticket in a third; where the
-edges are recorded differs the same way — native issue dependencies, a prose section in the body, a
-single line at the top. afk piggybacks the mattpocock engineering skills, so a repository that uses
-afk already documents its own conventions under `docs/agents/`.
+Which issues belong to a spec, and how they block each other, is produced by the planning phase —
+native sub-issues and native issue dependencies — or it is not recorded at all, and then only the
+issues' metadata and contents say. afk piggybacks the mattpocock engineering skills, so a repository
+that uses afk already documents its own conventions under `docs/agents/`.
 
-**Decision: the planner is an agent.** It reads that documentation, works out from it **which issues
+**Decision: the planner is an agent.** It reads that documentation and the issues, works out **which issues
 are the spec's tickets** and **how they block each other**, and emits the manifest — including the
 two commands the run needs, `setup` and `verify`.
 

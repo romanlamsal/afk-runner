@@ -12,9 +12,7 @@ branch and path afk creates.
 _Avoid_: epic, feature, spec document
 
 **Ticket**:
-An issue belonging to the spec — how that belonging is recorded is the repository's own convention
-(native sub-issues, a task list, a `Part of #<spec>` line in the body). The unit of work one
-implementer takes.
+An issue belonging to the spec. The unit of work one implementer takes.
 _Avoid_: task, subtask, story
 
 **Slate**:

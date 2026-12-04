@@ -31,8 +31,8 @@ inherited from whatever shell launched the run.
 
 `_FORCE` is not optional. Without it `CLAUDE_CODE_SUBAGENT_MODEL` is only a default that a
 subagent definition's own `model` field outranks. That it works today is a fact about
-`mattpocock-skills` v1.2.3, whose `implement` and `code-review` declare no model — not a property of
-the arrangement. With `_FORCE` set, Claude Code ignores the `model` field of every subagent
+`mattpocock-skills` v1.3.1 (re-verified), whose `implement` and `code-review` declare no model —
+not a property of the arrangement. With `_FORCE` set, Claude Code ignores the `model` field of every subagent
 definition, and the tier afk asked for is the tier that runs whatever upstream ships next.
 
 ## Considered options

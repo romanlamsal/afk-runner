@@ -29,7 +29,7 @@ requires probing whether a conflict would occur.
 
 ## Who may abort
 
-The resolving skill never aborts. Two things may, and they are the two that cannot be confused with
+The resolver agent never aborts. Two things may, and they are the two that cannot be confused with
 each other:
 
 - **The script, during a run.** It aborts what the resolver left in its way — on a non-zero exit, on
