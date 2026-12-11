@@ -15,6 +15,7 @@ const INVOCATION: Omit<AgentInvocation, "onSessionId"> = {
     prompt: "do the work",
     root: "/repo",
     cwd: ".afk/4/t7",
+    scratch: "4/t7",
     transcriptPath: ".afk/4/transcripts/t7.jsonl",
     resumeSessionId: undefined,
     outputSchema: undefined,

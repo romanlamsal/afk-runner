@@ -2,7 +2,7 @@ import type { AgentRunner } from "../domain/agent.ts"
 import type { Clock } from "../domain/clock.ts"
 import type { EventDetails, EventLog, Outcome, Progress } from "../domain/events.ts"
 import type { Git } from "../domain/git.ts"
-import { transcriptPath } from "../domain/paths.ts"
+import { runScratch, transcriptPath } from "../domain/paths.ts"
 import { PROFILES } from "../domain/profiles.ts"
 import { pullRequestWriterPrompt } from "../domain/prompts.ts"
 import {
@@ -140,6 +140,7 @@ const composeReady = async (
             prompt: pullRequestWriterPrompt({ spec, branch: run.branch, base: run.base, progress }),
             root,
             cwd: run.gate,
+            scratch: runScratch(spec, "pr"),
             transcriptPath: transcript,
             resumeSessionId: undefined,
             outputSchema: pullRequestJsonSchema(),

@@ -53,3 +53,14 @@ export const commandLogPath = (spec: number, label: string, at: Date): string =>
  * so the directory's own ignore file covers it and starting over takes it away with everything else.
  */
 export const runLockPath = (spec: number): string => `${runDirectory(spec)}/lock`
+
+/**
+ * Where an agent session's scratch lives, relative to the repository's own directory in the system's
+ * temp directory: one per ticket, shared by every attempt at it - implement, resolve, fix and the
+ * prepare pass, which never run at once - so a resumed session finds what its predecessor left. The
+ * runner owns where that directory is; this owns what is under it.
+ */
+export const ticketScratch = (spec: number, ticket: number): string => `${spec}/t${ticket}`
+
+/** The same for the sessions about the run itself, which name no ticket (ADR-0028). */
+export const runScratch = (spec: number, role: "plan" | "pr"): string => `${spec}/${role}`

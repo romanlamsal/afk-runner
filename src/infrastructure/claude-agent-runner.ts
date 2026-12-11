@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process"
+import { createHash } from "node:crypto"
 import { createWriteStream } from "node:fs"
-import { mkdir, mkdtemp } from "node:fs/promises"
+import { mkdir } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import type { AgentInvocation, AgentResult, AgentRunner } from "../domain/agent.ts"
@@ -45,13 +46,20 @@ const subagentSettings = (model: Model): string =>
     JSON.stringify({ env: { CLAUDE_CODE_SUBAGENT_MODEL: model, CLAUDE_CODE_SUBAGENT_MODEL_FORCE: "1" } })
 
 /**
- * A temp directory of this session's own, in the system's. Parallel sessions of one run otherwise
- * write the same literal `/tmp/verify.log` and can read each other's output as their own.
+ * The temp directory of a session: the same one for the same repository, spec and ticket, so a
+ * resumed session reads what its predecessor wrote, and a different one for anything else, so two
+ * parallel sessions never share a literal `/tmp/verify.log` and read each other's output as their
+ * own. The repository is in the path because spec numbers are only unique within one.
  *
  * Nothing removes it: the operating system reclaims its temp directory, and cleanup afk did itself
  * would be one more thing a killed run leaves half done.
  */
-export const createScratch = (): Promise<string> => mkdtemp(join(tmpdir(), "afk-"))
+export const createScratch = async (root: string, scratch: string): Promise<string> => {
+    const repository = createHash("sha1").update(root).digest("hex").slice(0, 8)
+    const directory = join(tmpdir(), `afk-${repository}`, scratch)
+    await mkdir(directory, { recursive: true })
+    return directory
+}
 
 /** What the session runs with: the environment afk was started in, and the scratch directory as `TMPDIR`. */
 export const sessionEnvironment = (inherited: NodeJS.ProcessEnv, scratch: string): NodeJS.ProcessEnv => ({
@@ -86,11 +94,13 @@ export const createClaudeAgentRunner = ({
 } = {}): AgentRunner => {
     return async invocation => {
         const transcript = join(invocation.root, invocation.transcriptPath)
+        // Both directories exist before anything is opened, so a failure to make one leaves no
+        // stream behind to close.
         await mkdir(dirname(transcript), { recursive: true })
+        const scratch = await createScratch(invocation.root, invocation.scratch)
         const sink = createWriteStream(transcript, { flags: "a" })
         const reader = createStreamReader()
         const startedAt = Date.now()
-        const scratch = await createScratch()
 
         const result = await new Promise<AgentResult>(resolve => {
             // Detached and registered like every other child afk starts, which matters most here:

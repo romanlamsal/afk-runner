@@ -4,7 +4,7 @@ import type { Clock } from "../domain/clock.ts"
 import { attempts, type BrokenStep, type EventDetails, type EventLog, type Outcome } from "../domain/events.ts"
 import type { Git } from "../domain/git.ts"
 import { ticketOf } from "../domain/manifest.ts"
-import { ticketWorktree, transcriptPath } from "../domain/paths.ts"
+import { ticketScratch, ticketWorktree, transcriptPath } from "../domain/paths.ts"
 import { PROFILES } from "../domain/profiles.ts"
 import { preparerPrompt } from "../domain/prompts.ts"
 import type { PreparedRun } from "../domain/run.ts"
@@ -67,6 +67,7 @@ export const createPrepareService =
                 prompt: preparerPrompt({ spec, ticket, title: listed.ticket.title, branch, worktree, brokenStep }),
                 root,
                 cwd: worktree,
+                scratch: ticketScratch(spec, ticket),
                 transcriptPath: transcript,
                 // A fresh session: the prepare agent is a role of its own, and the session worth
                 // continuing is the one the step that broke was given (ADR-0017).

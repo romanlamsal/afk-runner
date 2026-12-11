@@ -5,6 +5,8 @@ import {
     manifestPath,
     runDirectory,
     runIgnorePath,
+    runScratch,
+    ticketScratch,
     ticketWorktree,
     transcriptPath,
 } from "../../src/domain/paths.ts"
@@ -108,5 +110,21 @@ describe("ticketWorktree", () => {
 
         // then
         expect(path).not.toBe(gateWorktree(spec))
+    })
+})
+
+describe("scratch paths", () => {
+    it.each([
+        ["a ticket's, shared by every attempt at it", () => ticketScratch(4, 7), "4/t7"],
+        ["the planner's", () => runScratch(4, "plan"), "4/plan"],
+        ["the pull request writer's", () => runScratch(4, "pr"), "4/pr"],
+    ] as const)("should name %s", (_whose, name, expected) => {
+        // given: a spec, and the session that is to write into it
+
+        // when
+        const path = name()
+
+        // then
+        expect(path).toBe(expected)
     })
 })

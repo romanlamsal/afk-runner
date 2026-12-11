@@ -4,7 +4,7 @@ import type { Clock } from "../domain/clock.ts"
 import type { EventDetails, EventLog, Outcome } from "../domain/events.ts"
 import type { Git } from "../domain/git.ts"
 import { ticketOf } from "../domain/manifest.ts"
-import { ticketWorktree, transcriptPath } from "../domain/paths.ts"
+import { ticketScratch, ticketWorktree, transcriptPath } from "../domain/paths.ts"
 import { PROFILES } from "../domain/profiles.ts"
 import { resolverPrompt } from "../domain/prompts.ts"
 import { readResolutionNote, resolutionJsonSchema, resolverFault } from "../domain/resolution.ts"
@@ -77,6 +77,7 @@ export const createResolveService =
                 }),
                 root,
                 cwd: worktree,
+                scratch: ticketScratch(spec, ticket),
                 transcriptPath: transcript,
                 resumeSessionId: undefined,
                 outputSchema: resolutionJsonSchema(),

@@ -13,6 +13,7 @@ const invocation = (profile: AgentInvocation["profile"]): AgentInvocation => ({
     prompt: "do the work",
     root: "/repo",
     cwd: ".afk/4/t7",
+    scratch: "4/t7",
     transcriptPath: ".afk/4/transcripts/t7.jsonl",
     resumeSessionId: undefined,
     onSessionId: undefined,
