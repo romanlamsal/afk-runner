@@ -1622,7 +1622,7 @@ describe("the proof of the spec base (ADR-0044)", () => {
         const actions = decide(tickets, log, { proved: false })
 
         // then
-        expect(actions).not.toContainEqual(proving)
+        expect(actions).toEqual([gating(10), settingUp(11)])
     })
 
     it("should not prove the base for a run that has nothing left to start", () => {

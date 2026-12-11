@@ -75,6 +75,8 @@ type Setup = {
     rebasing?: "ok" | "conflicted"
     /** What the gate comes to, which is what puts a ticket into the gate-red sequence or not. */
     gating?: "ok" | "failed"
+    /** What the proof of the spec base comes to; green unless a scenario is about a red one. */
+    proving?: StepResult
     /** Called as each implementer settles, which is the only moment an interrupt is worth aiming at. */
     duringImplement?: (interrupt: () => void, watch: FakeWatch) => void
 }
@@ -85,8 +87,10 @@ const harness = ({
     settingUp = { outcome: "ok" },
     rebasing = "ok",
     gating = "ok",
+    proving = { outcome: "ok" },
     duringImplement,
 }: Setup = {}) => {
+    const proofs = { asked: 0 }
     const events = createFakeEventLog(log)
     const watch = createFakeWatch()
     const { interrupts, interrupt } = createFakeInterrupts()
@@ -139,9 +143,13 @@ const harness = ({
             await settle(events, action.ticket, "revert", "failed")
             return { outcome: "failed" }
         },
-        // Not recorded in `dispatched`: the proof of the base is asserted against the decision
-        // function and its own service, and these tests are about what happens to tickets (ADR-0044).
-        proveBase: async () => ({ outcome: "ok" }),
+        // Counted rather than put in `dispatched`, which is about what happens to tickets. What the
+        // proof does is asserted against its own service; what the loop owns is only when it asks
+        // again, and what a red answer stops (ADR-0044).
+        proveBase: async () => {
+            proofs.asked += 1
+            return proving
+        },
         prepare: async (_run, action) => {
             dispatched.push(`prepare:${action.ticket}`)
             await settle(events, action.ticket, "prepare", "ok")
@@ -149,7 +157,7 @@ const harness = ({
         },
     })
 
-    return { drive, events, dispatched, interrupt, watch }
+    return { drive, events, dispatched, interrupt, watch, proofs }
 }
 
 describe("createDriveService: the service an action reaches", () => {
@@ -172,6 +180,42 @@ describe("createDriveService: the service an action reaches", () => {
 
         // then
         expect(dispatched).toContain(expected)
+    })
+})
+
+describe("createDriveService: the proof of the spec base (ADR-0044)", () => {
+    it("should ask for the proof once, however many steps follow it", async () => {
+        // given: two tickets, so the loop passes the proof's point several times
+        const { drive, proofs } = harness()
+
+        // when
+        await drive(RUN, { maxParallel: 2 })
+
+        // then
+        expect(proofs.asked).toBe(1)
+    })
+
+    it("should start no ticket when the base is red", async () => {
+        // given
+        const { drive, dispatched } = harness({ proving: { outcome: "halted", reason: "the spec base is red" } })
+
+        // when
+        await drive(RUN, { maxParallel: 2 })
+
+        // then
+        expect(dispatched).toEqual([])
+    })
+
+    it("should come to halted, with the proof's reason, when the base is red", async () => {
+        // given
+        const reason = "the spec base is red"
+        const { drive } = harness({ proving: { outcome: "halted", reason } })
+
+        // when
+        const result = await drive(RUN, { maxParallel: 2 })
+
+        // then
+        expect([result.outcome, result.reason]).toEqual(["halted", reason])
     })
 })
 
