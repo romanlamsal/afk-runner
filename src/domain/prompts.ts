@@ -117,6 +117,8 @@ export const implementerPrompt = ({
             "any other skill of that name. " +
             `Review since ${baseSha}; what it was meant to do is ticket #${ticket}, of spec #${spec}. ` +
             "Fix the findings you can autonomously fix - comment the unfixable findings in the ticket's issue on the issue tracker. " +
+            "Once the review's subagents are spawned, wait for both reports before doing anything else; " +
+            "read nothing meanwhile. Their reports are the review. " +
             "Several commits are fine.",
         `2. Run \`${verify}\` and act on what it says. Fix what you broke, and commit the fix.`,
         "3. Report what you did.",

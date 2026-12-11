@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { BROKEN_STEPS } from "../../src/domain/events.ts"
-import { plannerPrompt, preparerPrompt } from "../../src/domain/prompts.ts"
+import { implementerPrompt, plannerPrompt, preparerPrompt } from "../../src/domain/prompts.ts"
 
 /**
  * Prompts are deliberately not asserted for shape: a test over wording pins the wording rather than
@@ -45,5 +45,25 @@ describe("plannerPrompt", () => {
 
         // then
         expect(prompt).toContain(command)
+    })
+})
+
+describe("implementerPrompt", () => {
+    it("should tell the implementer to wait for its review's subagents and read nothing meanwhile", () => {
+        // given
+        const args = {
+            spec: 4,
+            ticket: 10,
+            title: "ticket 10",
+            branch: "afk/4/t10",
+            baseSha: "abc123",
+            verify: "pnpm check",
+        }
+
+        // when
+        const prompt = implementerPrompt(args)
+
+        // then
+        expect(prompt).toContain("wait for both reports before doing anything else")
     })
 })
