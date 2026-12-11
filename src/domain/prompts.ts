@@ -27,6 +27,9 @@ const UNATTENDED = [
  */
 const SCRATCH = "Write scratch files and logs under $TMPDIR, read off the environment, never directly under /tmp."
 
+/** A prompt, from its lines, with the one every role carries last, so that no role can forget it. */
+const withScratch = (lines: readonly string[]): string => [...lines, "", SCRATCH].join("\n")
+
 /**
  * The planner's last step, which is the commands the afkonfig leaves to it. A pinned one is named
  * rather than left out, so that the one it does derive fits it — the same package manager, the same
@@ -59,7 +62,7 @@ const commandsStep = (pinned: Pinned): string[] => {
  * scope or granularity: those were decided when the spec was ticketed (ADR-0002, ADR-0003).
  */
 export const plannerPrompt = (spec: number, pinned: Pinned): string =>
-    [
+    withScratch([
         `Produce the implementation manifest for spec issue #${spec} in this repository.`,
         "",
         "Read, do not plan. Scope, granularity and dependency edges were decided when the spec was",
@@ -81,9 +84,7 @@ export const plannerPrompt = (spec: number, pinned: Pinned): string =>
         "",
         "Report the manifest as structured output and nothing else. Change no file, and write",
         "nothing to the issue tracker.",
-        "",
-        SCRATCH,
-    ].join("\n")
+    ])
 
 /**
  * The implementer. It works in a worktree of its own, on a branch of its own, and the one thing it
@@ -109,7 +110,7 @@ export const implementerPrompt = ({
     baseSha: string
     verify: string
 }): string =>
-    [
+    withScratch([
         `/mattpocock-skills:implement ticket #${ticket} of spec #${spec}: ${title}.`,
         "",
         `You are in a worktree of your own, checked out on ${branch}.`,
@@ -136,9 +137,7 @@ export const implementerPrompt = ({
         "",
         `Stay on ${branch}: do not merge, do not rebase, do not push, and do not touch another`,
         "branch or another worktree. Write nothing to the issue tracker except the unfixable review findings.",
-        "",
-        SCRATCH,
-    ].join("\n")
+    ])
 
 /**
  * The fix agent: the gate's one attempt at a red verify, in the gate worktree, on the spec branch
@@ -166,7 +165,7 @@ export const fixerPrompt = ({
     /** What the gate said when it went red, quoted for the agent that has to reproduce it. */
     detail: string | undefined
 }): string =>
-    [
+    withScratch([
         `\`${verify}\` is red on ${branch} after ticket #${ticket} of spec #${spec} merged into it:`,
         `${title}.`,
         ...(detail === undefined || detail.trim() === "" ? [] : ["", "The gate reported:", "", detail.trim()]),
@@ -185,9 +184,7 @@ export const fixerPrompt = ({
         "",
         "Stay in this worktree, touch no other branch, do not push, and write nothing to the issue",
         "tracker.",
-        "",
-        SCRATCH,
-    ].join("\n")
+    ])
 
 /**
  * The conflict resolver. It is invoked in the ticket's own worktree, mid-rebase, which is both the
@@ -212,7 +209,7 @@ export const resolverPrompt = ({
     onto: string
     verify: string
 }): string =>
-    [
+    withScratch([
         `A rebase of ${branch} onto ${onto} has stopped on a conflict. The branch carries ticket`,
         `#${ticket} of spec #${spec}: ${title}.`,
         "",
@@ -230,9 +227,7 @@ export const resolverPrompt = ({
         "",
         "Report a note saying what was in conflict and how you resolved it. It goes into the commit",
         "that lands this ticket, so write it for whoever reads that commit.",
-        "",
-        SCRATCH,
-    ].join("\n")
+    ])
 
 /**
  * What the prepare agent is told to look at, keyed by the step that broke. It is never invoked
@@ -299,7 +294,7 @@ export const preparerPrompt = ({
     worktree: string
     brokenStep: BrokenStep
 }): string =>
-    [
+    withScratch([
         `Ticket #${ticket} of spec #${spec} is stuck at its \`${brokenStep}\` step: ${title}.`,
         "",
         ...INSTRUCTIONS[brokenStep],
@@ -314,9 +309,7 @@ export const preparerPrompt = ({
         ...UNATTENDED,
         "",
         "Report what you found and what you changed.",
-        "",
-        SCRATCH,
-    ].join("\n")
+    ])
 
 const outcomeLine = (label: string, tickets: readonly number[]): readonly string[] =>
     tickets.length === 0 ? [] : [`- ${label}: ${tickets.map(ticket => `#${ticket}`).join(", ")}`]
@@ -342,7 +335,7 @@ export const pullRequestWriterPrompt = ({
     base: string
     progress: Progress
 }): string =>
-    [
+    withScratch([
         `Write the title and the summary of the pull request for spec issue #${spec}.`,
         "",
         `It is opened from ${branch} against ${base}. You are in that branch's own worktree. What`,
@@ -366,6 +359,4 @@ export const pullRequestWriterPrompt = ({
         "references for tickets: afk appends one per verified ticket itself. Add a close reference for",
         "the spec, though. Change no file, commit nothing, push nothing, do not open the pull request,",
         "and write nothing to the issue tracker.",
-        "",
-        SCRATCH,
-    ].join("\n")
+    ])

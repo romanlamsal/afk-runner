@@ -384,11 +384,11 @@ export const nextActions = (
     // The base is proved before the first implementer, and once only: a ticket that has merged is
     // the end of the question, because every gate since proved the branch (ADR-0044). Nothing else
     // starts meanwhile, and a run with nothing to start has nothing to prove the base for.
-    const proof = !proved && !anyMerged(events)
-    if (proof && inFlight.some(action => action.kind === "prove")) {
+    const needsProof = !proved && !anyMerged(events)
+    if (needsProof && inFlight.some(action => action.kind === "prove")) {
         return []
     }
-    if (proof && (starts.length > 0 || merges.length > 0)) {
+    if (needsProof && (starts.length > 0 || merges.length > 0)) {
         return [...skips, { kind: "prove" }]
     }
 
