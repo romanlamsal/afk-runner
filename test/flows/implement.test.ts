@@ -16,6 +16,7 @@ import { createGateService, createProveBranch, type RunGate } from "../../src/se
 import { createImplementService } from "../../src/service/implement.ts"
 import { createMergeService, type MergeTicket } from "../../src/service/merge.ts"
 import { createPrepareService } from "../../src/service/prepare.ts"
+import { createProveSpecBase } from "../../src/service/prove.ts"
 import { createRebaseService, type RebaseTicket } from "../../src/service/rebase.ts"
 import { createResolveService, type ResolveTicket } from "../../src/service/resolve.ts"
 import { createRevertService, type RevertTicket } from "../../src/service/revert.ts"
@@ -82,6 +83,11 @@ type Setup = {
      * and `--implement-only` refuses one without this (ADR-0014, ADR-0028).
      */
     resume?: boolean
+    /**
+     * Run the real proof of the spec base. The other scenarios are about tickets and stub it green, so
+     * that their logs say what happened to tickets and nothing else (ADR-0044).
+     */
+    proving?: boolean
 }
 
 const harness = ({
@@ -101,6 +107,7 @@ const harness = ({
     tracker: trackerSetup = {},
     maxParallel = 3,
     resume = false,
+    proving = false,
 }: Setup) => {
     const manifest = manifestOf(tickets)
     const git = createFakeGit({
@@ -289,6 +296,9 @@ const harness = ({
                 fix,
                 revert,
                 prepare: createPrepareService({ agent: preparer.run, events: events.log, git: git.git, now }),
+                proveBase: proving
+                    ? createProveSpecBase({ events: events.log, now, prove })
+                    : async () => ({ outcome: "ok" }),
                 now,
                 watch: createFakeWatch().watch,
             }),
@@ -1412,5 +1422,33 @@ describe("a run the operator interrupted", () => {
 
         // then
         expect(code).toBe(EXIT.partial)
+    })
+})
+
+describe("a run whose spec base is red (ADR-0044)", () => {
+    const red = { tickets: [ticket(10)], proving: true, failing: "npm run check" } as const
+
+    it("should start no implementer, because no ticket is at fault", async () => {
+        // given
+        const { run, agent } = harness(red)
+
+        // when
+        await run()
+
+        // then
+        expect(agent.invocations).toEqual([])
+    })
+
+    it("should be picked up by --implement-only without --resume once the base is mended", async () => {
+        // given — the same state --plan-only leaves: the proof named no ticket, so nothing has started
+        const { run, agent, commands } = harness(red)
+        await run()
+        commands.mend()
+
+        // when
+        await run()
+
+        // then
+        expect(agent.invocations.map(workingOn)).toEqual([10])
     })
 })

@@ -31,6 +31,7 @@ import { createImplementService } from "./service/implement.ts"
 import { createMergeService } from "./service/merge.ts"
 import { createPlanService } from "./service/plan.ts"
 import { createPrepareService } from "./service/prepare.ts"
+import { createProveSpecBase } from "./service/prove.ts"
 import { createRebaseService } from "./service/rebase.ts"
 import { createReleaseService } from "./service/release.ts"
 import { createResolveService } from "./service/resolve.ts"
@@ -182,6 +183,7 @@ export const assembleCli = (): Cli => {
         fix: createFixService({ agent, events, git, now }),
         revert: createRevertService({ events, git, now, prove }),
         prepare: createPrepareService({ agent, events, git, now }),
+        proveBase: createProveSpecBase({ events, now, prove }),
         now,
         watch,
     })

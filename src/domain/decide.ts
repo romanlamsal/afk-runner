@@ -1,4 +1,5 @@
 import {
+    anyMerged,
     attempts,
     type BrokenStep,
     brokenStep,
@@ -32,6 +33,11 @@ import { slateOrder } from "./schedule.ts"
  */
 
 export type Action =
+    /**
+     * Prove the spec branch before any ticket starts, so that a base that is red halts the run
+     * rather than reaching every implementer. About the run, so it names no ticket (ADR-0044).
+     */
+    | { kind: "prove" }
     /**
      * Everything an implement attempt does before an agent exists: claim the ticket, cut it a
      * worktree, copy the environment in and run the repository's own setup command. A step of its
@@ -104,6 +110,12 @@ export type RunParameters = {
     maxParallel: number
     /** The first interrupt: start nothing new, let what is running finish (ADR-0016). */
     draining: boolean
+    /**
+     * Whether this process has proved the spec base green. Passed in and never read from the log, on
+     * purpose: the base is cut from local trunk and may have moved since an earlier start, so a green
+     * from one process is not trusted by the next (ADR-0044).
+     */
+    proved: boolean
 }
 
 /**
@@ -207,7 +219,7 @@ export const repairFor = (events: readonly LifecycleEvent[], ticket: number): Br
 export const nextActions = (
     manifest: Manifest,
     events: readonly LifecycleEvent[],
-    { inFlight, maxParallel, draining }: RunParameters,
+    { inFlight, maxParallel, draining, proved }: RunParameters,
 ): readonly Action[] => {
     const busy = ticketsOf(inFlight)
     const idle = (): readonly Action[] => (inFlight.length === 0 ? [{ kind: "finish" }] : [])
@@ -369,6 +381,17 @@ export const nextActions = (
         })
         .slice(0, Math.max(slots, 0))
 
+    // The base is proved before the first implementer, and once only: a ticket that has merged is
+    // the end of the question, because every gate since proved the branch (ADR-0044). Nothing else
+    // starts meanwhile, and a run with nothing to start has nothing to prove the base for.
+    const proof = !proved && !anyMerged(events)
+    if (proof && inFlight.some(action => action.kind === "prove")) {
+        return []
+    }
+    if (proof && (starts.length > 0 || merges.length > 0)) {
+        return [...skips, { kind: "prove" }]
+    }
+
     const actions = [...skips, ...merges, ...starts]
     return actions.length > 0 ? actions : idle()
 }
@@ -388,6 +411,6 @@ export const nextActions = (
  */
 export const concluded = (manifest: Manifest, events: readonly LifecycleEvent[]): boolean =>
     !runStepRunning(events) &&
-    nextActions(manifest, events, { inFlight: [], maxParallel: 1, draining: false }).some(
+    nextActions(manifest, events, { inFlight: [], maxParallel: 1, draining: false, proved: true }).some(
         action => action.kind === "finish",
     )

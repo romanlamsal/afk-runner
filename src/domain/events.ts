@@ -19,12 +19,13 @@ import { usageSchema } from "./agent.ts"
  * can be killed on its own and because it carries a budget of its own, which is the whole test a
  * member of this enum has to pass (ADR-0022).
  *
- * `plan` and `pull-request` are the steps about the **run** rather than about one ticket's machine,
- * the way `finish` and `skip` are already those actions (ADR-0026). Their events carry no ticket
- * (ADR-0028).
+ * `plan`, `prove` and `pull-request` are the steps about the **run** rather than about one ticket's
+ * machine, the way `finish` and `skip` are already those actions (ADR-0026). Their events carry no
+ * ticket (ADR-0028, ADR-0044).
  */
 export const STEPS = [
     "plan",
+    "prove",
     "setup",
     "implement",
     "prepare",
@@ -327,6 +328,13 @@ export const settled = (events: readonly LifecycleEvent[], ticket: number): bool
  */
 export const running = (events: readonly LifecycleEvent[], ticket: number): boolean =>
     statusOf(events, ticket)?.outcome === "running"
+
+/**
+ * Whether any ticket was ever squashed onto the spec branch. From then on every gate has proved the
+ * branch, so the proof of its base has nothing left to say (ADR-0044).
+ */
+export const anyMerged = (events: readonly LifecycleEvent[]): boolean =>
+    events.some(event => event.step === "merge" && event.outcome === "ok")
 
 /**
  * A step about the **run** that the log started and never ended: the run itself is doing something,

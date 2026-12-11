@@ -139,6 +139,9 @@ const harness = ({
             await settle(events, action.ticket, "revert", "failed")
             return { outcome: "failed" }
         },
+        // Not recorded in `dispatched`: the proof of the base is asserted against the decision
+        // function and its own service, and these tests are about what happens to tickets (ADR-0044).
+        proveBase: async () => ({ outcome: "ok" }),
         prepare: async (_run, action) => {
             dispatched.push(`prepare:${action.ticket}`)
             await settle(events, action.ticket, "prepare", "ok")

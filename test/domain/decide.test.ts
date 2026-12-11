@@ -50,7 +50,13 @@ const decide = (
     events: readonly LifecycleEvent[] = [],
     parameters: Partial<RunParameters> = {},
 ): readonly Action[] =>
-    nextActions(manifestOf(tickets), events, { inFlight: [], maxParallel: 3, draining: false, ...parameters })
+    nextActions(manifestOf(tickets), events, {
+        inFlight: [],
+        maxParallel: 3,
+        draining: false,
+        proved: true,
+        ...parameters,
+    })
 
 const settingUp = (ticket: number): Action => ({ kind: "setup", ticket })
 
@@ -92,11 +98,11 @@ const fixed = (number: number, outcome: Outcome = "ok"): readonly LifecycleEvent
 ]
 
 /**
- * ADR-0026: the action set is the step set. `plan` and `pull-request` are the steps about the **run**
- * rather than about one ticket's machine, and `finish` is the action that performs the latter
- * (ADR-0028).
+ * ADR-0026: the action set is the step set. `plan`, `prove` and `pull-request` are the steps about the
+ * **run** rather than about one ticket's machine; `finish` performs the last of them (ADR-0028), and
+ * `prove` has an action of its own, asserted below (ADR-0044).
  */
-const TICKET_STEPS = STEPS.filter(step => step !== "plan" && step !== "pull-request")
+const TICKET_STEPS = STEPS.filter(step => step !== "plan" && step !== "prove" && step !== "pull-request")
 
 /** The state each step of the machine is taken out of, as a log. */
 const AT: Record<(typeof TICKET_STEPS)[number], readonly LifecycleEvent[]> = {
@@ -1569,4 +1575,75 @@ describe("concluded", () => {
             expect(over).toBe(expected)
         },
     )
+})
+
+describe("the proof of the spec base (ADR-0044)", () => {
+    const proving: Action = { kind: "prove" }
+
+    it("should prove the base before any ticket starts", () => {
+        // given
+        const tickets = [ticket(10), ticket(11)]
+
+        // when
+        const actions = decide(tickets, [], { proved: false })
+
+        // then
+        expect(actions).toEqual([proving])
+    })
+
+    it("should start nothing while the proof is running", () => {
+        // given
+        const tickets = [ticket(10)]
+
+        // when
+        const actions = decide(tickets, [], { proved: false, inFlight: [proving] })
+
+        // then
+        expect(actions).toEqual([])
+    })
+
+    it("should start the slate once the base is proved", () => {
+        // given
+        const tickets = [ticket(10)]
+
+        // when
+        const actions = decide(tickets, [], { proved: true })
+
+        // then
+        expect(actions).toEqual([settingUp(10)])
+    })
+
+    it("should not prove the base again once a ticket has merged onto it", () => {
+        // given
+        const tickets = [ticket(10), ticket(11)]
+        const log = [event(10, "merge", "ok")]
+
+        // when
+        const actions = decide(tickets, log, { proved: false })
+
+        // then
+        expect(actions).not.toContainEqual(proving)
+    })
+
+    it("should not prove the base for a run that has nothing left to start", () => {
+        // given
+        const tickets = [ticket(10)]
+
+        // when
+        const actions = decide(tickets, failed(10), { proved: false })
+
+        // then
+        expect(actions).toEqual([{ kind: "finish" }])
+    })
+
+    it("should not start a proof while draining", () => {
+        // given
+        const tickets = [ticket(10)]
+
+        // when
+        const actions = decide(tickets, [], { proved: false, draining: true })
+
+        // then
+        expect(actions).toEqual([{ kind: "finish" }])
+    })
 })
