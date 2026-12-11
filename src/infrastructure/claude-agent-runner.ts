@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process"
 import { createWriteStream } from "node:fs"
-import { mkdir } from "node:fs/promises"
+import { mkdir, mkdtemp } from "node:fs/promises"
+import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import type { AgentInvocation, AgentResult, AgentRunner } from "../domain/agent.ts"
 import type { Model } from "../domain/profiles.ts"
@@ -43,6 +44,21 @@ const CLAUDE_FLAGS = [
 const subagentSettings = (model: Model): string =>
     JSON.stringify({ env: { CLAUDE_CODE_SUBAGENT_MODEL: model, CLAUDE_CODE_SUBAGENT_MODEL_FORCE: "1" } })
 
+/**
+ * A temp directory of this session's own, in the system's. Parallel sessions of one run otherwise
+ * write the same literal `/tmp/verify.log` and can read each other's output as their own.
+ *
+ * Nothing removes it: the operating system reclaims its temp directory, and cleanup afk did itself
+ * would be one more thing a killed run leaves half done.
+ */
+export const createScratch = (): Promise<string> => mkdtemp(join(tmpdir(), "afk-"))
+
+/** What the session runs with: the environment afk was started in, and the scratch directory as `TMPDIR`. */
+export const sessionEnvironment = (inherited: NodeJS.ProcessEnv, scratch: string): NodeJS.ProcessEnv => ({
+    ...inherited,
+    TMPDIR: scratch,
+})
+
 /** Enough of the tail to name a failure, without holding a wedged agent's whole error output. */
 const STDERR_TAIL = 2000
 
@@ -74,6 +90,7 @@ export const createClaudeAgentRunner = ({
         const sink = createWriteStream(transcript, { flags: "a" })
         const reader = createStreamReader()
         const startedAt = Date.now()
+        const scratch = await createScratch()
 
         const result = await new Promise<AgentResult>(resolve => {
             // Detached and registered like every other child afk starts, which matters most here:
@@ -81,6 +98,7 @@ export const createClaudeAgentRunner = ({
             // must not be in the process group their terminal signals (ADR-0016).
             const child = spawn("claude", commandLine(invocation), {
                 cwd: join(invocation.root, invocation.cwd),
+                env: sessionEnvironment(process.env, scratch),
                 detached: true,
             })
             registerChild(child)

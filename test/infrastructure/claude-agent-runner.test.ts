@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import type { AgentInvocation } from "../../src/domain/agent.ts"
 import { PROFILES } from "../../src/domain/profiles.ts"
-import { commandLine } from "../../src/infrastructure/claude-agent-runner.ts"
+import { commandLine, sessionEnvironment } from "../../src/infrastructure/claude-agent-runner.ts"
 
 /**
  * The profile, as the flags it becomes. What is asserted is that both models reach the command line
@@ -109,4 +109,17 @@ describe("commandLine", () => {
             expect(valuesFor(line, "--disallowedTools")).toContain(tool)
         },
     )
+})
+
+describe("sessionEnvironment", () => {
+    it("should point TMPDIR at the session's scratch directory, over whatever the shell exported", () => {
+        // given
+        const inherited = { TMPDIR: "/var/shared", PATH: "/usr/bin" }
+
+        // when
+        const environment = sessionEnvironment(inherited, "/tmp/afk-x1")
+
+        // then
+        expect(environment).toEqual({ TMPDIR: "/tmp/afk-x1", PATH: "/usr/bin" })
+    })
 })
