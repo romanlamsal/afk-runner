@@ -23,6 +23,12 @@ const CLAUDE_FLAGS = [
     "none",
     "--disallowedTools",
     "Bash(git push:*)",
+    // Nothing in an unattended session wants a wakeup: the CLI re-invokes the agent when a
+    // background command exits, and a pending wakeup keeps the session open after it has reported.
+    "ScheduleWakeup",
+    "CronCreate",
+    // Nobody answers; the prompts already say never to ask.
+    "AskUserQuestion",
 ]
 
 /**

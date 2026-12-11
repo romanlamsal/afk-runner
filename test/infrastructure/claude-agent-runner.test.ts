@@ -29,6 +29,17 @@ const argumentFor = (line: readonly string[], flag: string): string | undefined 
     return at === -1 ? undefined : line[at + 1]
 }
 
+/** What a variadic flag takes: every argument after it, up to the next flag. */
+const valuesFor = (line: readonly string[], flag: string): readonly string[] => {
+    const at = line.indexOf(flag)
+    if (at === -1) {
+        return []
+    }
+    const rest = line.slice(at + 1)
+    const end = rest.findIndex(argument => argument.startsWith("-"))
+    return end === -1 ? rest : rest.slice(0, end)
+}
+
 describe("commandLine", () => {
     it.each([
         ["implementer", PROFILES.implementer, "opus"],
@@ -82,6 +93,20 @@ describe("commandLine", () => {
         const line = commandLine(invoked)
 
         // then
-        expect(argumentFor(line, "--disallowedTools")).toBe("Bash(git push:*)")
+        expect(valuesFor(line, "--disallowedTools")).toContain("Bash(git push:*)")
     })
+
+    it.each([["ScheduleWakeup"], ["CronCreate"], ["AskUserQuestion"]] as const)(
+        "should withhold %s, which an unattended session has no use for",
+        tool => {
+            // given
+            const invoked = invocation(PROFILES.implementer)
+
+            // when
+            const line = commandLine(invoked)
+
+            // then
+            expect(valuesFor(line, "--disallowedTools")).toContain(tool)
+        },
+    )
 })
