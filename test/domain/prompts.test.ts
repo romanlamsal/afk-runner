@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest"
 import { BROKEN_STEPS } from "../../src/domain/events.ts"
-import { implementerPrompt, plannerPrompt, preparerPrompt } from "../../src/domain/prompts.ts"
+import {
+    fixerPrompt,
+    implementerPrompt,
+    plannerPrompt,
+    preparerPrompt,
+    pullRequestWriterPrompt,
+    resolverPrompt,
+} from "../../src/domain/prompts.ts"
 
 /**
  * Prompts are deliberately not asserted for shape: a test over wording pins the wording rather than
@@ -65,5 +72,36 @@ describe("implementerPrompt", () => {
 
         // then
         expect(prompt).toContain("wait for both reports before doing anything else")
+    })
+})
+
+describe("every role's prompt", () => {
+    const ticket = { spec: 4, ticket: 10, title: "ticket 10", branch: "afk/4/t10" }
+
+    it.each([
+        ["planner", () => plannerPrompt(4, {})],
+        ["implementer", () => implementerPrompt({ ...ticket, baseSha: "abc123", verify: "pnpm check" })],
+        ["fixer", () => fixerPrompt({ ...ticket, verify: "pnpm check", detail: "red" })],
+        ["resolver", () => resolverPrompt({ ...ticket, onto: "afk/4", verify: "pnpm check" })],
+        ["preparer", () => preparerPrompt({ ...ticket, worktree: ".afk/4/t10", brokenStep: "implement" })],
+        [
+            "pullRequestWriter",
+            () =>
+                pullRequestWriterPrompt({
+                    spec: 4,
+                    branch: "afk/4",
+                    base: "main",
+                    progress: { verified: [], unverified: [], failed: [], skipped: [] },
+                }),
+        ],
+    ] as const)("should name $TMPDIR as the place for scratch: %s", (_role, build) => {
+        // given
+        const compose = build
+
+        // when
+        const prompt = compose()
+
+        // then
+        expect(prompt).toContain("$TMPDIR")
     })
 })

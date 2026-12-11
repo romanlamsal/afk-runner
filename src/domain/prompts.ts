@@ -22,6 +22,12 @@ const UNATTENDED = [
 ] as const
 
 /**
+ * Where scratch goes. afk gives every agent session a temp dir of its own and puts it in `TMPDIR`;
+ * an agent's habit is a literal `/tmp/verify.log`, which two parallel sessions then share.
+ */
+const SCRATCH = "Write scratch files and logs under $TMPDIR, read off the environment, never directly under /tmp."
+
+/**
  * The planner's last step, which is the commands the afkonfig leaves to it. A pinned one is named
  * rather than left out, so that the one it does derive fits it — the same package manager, the same
  * workspace — and so that it is not derived a second time (ADR-0039).
@@ -75,6 +81,8 @@ export const plannerPrompt = (spec: number, pinned: Pinned): string =>
         "",
         "Report the manifest as structured output and nothing else. Change no file, and write",
         "nothing to the issue tracker.",
+        "",
+        SCRATCH,
     ].join("\n")
 
 /**
@@ -128,6 +136,8 @@ export const implementerPrompt = ({
         "",
         `Stay on ${branch}: do not merge, do not rebase, do not push, and do not touch another`,
         "branch or another worktree. Write nothing to the issue tracker except the unfixable review findings.",
+        "",
+        SCRATCH,
     ].join("\n")
 
 /**
@@ -175,6 +185,8 @@ export const fixerPrompt = ({
         "",
         "Stay in this worktree, touch no other branch, do not push, and write nothing to the issue",
         "tracker.",
+        "",
+        SCRATCH,
     ].join("\n")
 
 /**
@@ -218,6 +230,8 @@ export const resolverPrompt = ({
         "",
         "Report a note saying what was in conflict and how you resolved it. It goes into the commit",
         "that lands this ticket, so write it for whoever reads that commit.",
+        "",
+        SCRATCH,
     ].join("\n")
 
 /**
@@ -300,6 +314,8 @@ export const preparerPrompt = ({
         ...UNATTENDED,
         "",
         "Report what you found and what you changed.",
+        "",
+        SCRATCH,
     ].join("\n")
 
 const outcomeLine = (label: string, tickets: readonly number[]): readonly string[] =>
@@ -350,4 +366,6 @@ export const pullRequestWriterPrompt = ({
         "references for tickets: afk appends one per verified ticket itself. Add a close reference for",
         "the spec, though. Change no file, commit nothing, push nothing, do not open the pull request,",
         "and write nothing to the issue tracker.",
+        "",
+        SCRATCH,
     ].join("\n")
