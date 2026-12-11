@@ -5,7 +5,7 @@ import { cutFrom, type EventDetails, type EventLog, type Outcome, sessionOf } fr
 import type { Git } from "../domain/git.ts"
 import { implementerFault } from "../domain/implementer.ts"
 import { ticketOf } from "../domain/manifest.ts"
-import { ticketWorktree, transcriptPath } from "../domain/paths.ts"
+import { ticketScratch, ticketWorktree, transcriptPath } from "../domain/paths.ts"
 import { PROFILES } from "../domain/profiles.ts"
 import { implementerPrompt } from "../domain/prompts.ts"
 import type { PreparedRun } from "../domain/run.ts"
@@ -86,6 +86,7 @@ export const createImplementService =
                 }),
                 root,
                 cwd: worktree,
+                scratch: ticketScratch(spec, ticket),
                 transcriptPath: transcript,
                 resumeSessionId,
                 outputSchema: undefined,

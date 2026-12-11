@@ -1,6 +1,8 @@
 import { spawn } from "node:child_process"
+import { createHash } from "node:crypto"
 import { createWriteStream } from "node:fs"
 import { mkdir } from "node:fs/promises"
+import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import type { AgentInvocation, AgentResult, AgentRunner } from "../domain/agent.ts"
 import type { Model } from "../domain/profiles.ts"
@@ -23,6 +25,12 @@ const CLAUDE_FLAGS = [
     "none",
     "--disallowedTools",
     "Bash(git push:*)",
+    // Nothing in an unattended session wants a wakeup: the CLI re-invokes the agent when a
+    // background command exits, and a pending wakeup keeps the session open after it has reported.
+    "ScheduleWakeup",
+    "CronCreate",
+    // Nobody answers; the prompts already say never to ask.
+    "AskUserQuestion",
 ]
 
 /**
@@ -36,6 +44,28 @@ const CLAUDE_FLAGS = [
  */
 const subagentSettings = (model: Model): string =>
     JSON.stringify({ env: { CLAUDE_CODE_SUBAGENT_MODEL: model, CLAUDE_CODE_SUBAGENT_MODEL_FORCE: "1" } })
+
+/**
+ * The temp directory of a session: the same one for the same repository, spec and ticket, so a
+ * resumed session reads what its predecessor wrote, and a different one for anything else, so two
+ * parallel sessions never share a literal `/tmp/verify.log` and read each other's output as their
+ * own. The repository is in the path because spec numbers are only unique within one.
+ *
+ * Nothing removes it: the operating system reclaims its temp directory, and cleanup afk did itself
+ * would be one more thing a killed run leaves half done.
+ */
+export const createScratch = async (root: string, scratch: string): Promise<string> => {
+    const repository = createHash("sha1").update(root).digest("hex").slice(0, 8)
+    const directory = join(tmpdir(), `afk-${repository}`, scratch)
+    await mkdir(directory, { recursive: true })
+    return directory
+}
+
+/** What the session runs with: the environment afk was started in, and the scratch directory as `TMPDIR`. */
+export const sessionEnvironment = (inherited: NodeJS.ProcessEnv, scratch: string): NodeJS.ProcessEnv => ({
+    ...inherited,
+    TMPDIR: scratch,
+})
 
 /** Enough of the tail to name a failure, without holding a wedged agent's whole error output. */
 const STDERR_TAIL = 2000
@@ -64,7 +94,10 @@ export const createClaudeAgentRunner = ({
 } = {}): AgentRunner => {
     return async invocation => {
         const transcript = join(invocation.root, invocation.transcriptPath)
+        // Both directories exist before anything is opened, so a failure to make one leaves no
+        // stream behind to close.
         await mkdir(dirname(transcript), { recursive: true })
+        const scratch = await createScratch(invocation.root, invocation.scratch)
         const sink = createWriteStream(transcript, { flags: "a" })
         const reader = createStreamReader()
         const startedAt = Date.now()
@@ -75,6 +108,7 @@ export const createClaudeAgentRunner = ({
             // must not be in the process group their terminal signals (ADR-0016).
             const child = spawn("claude", commandLine(invocation), {
                 cwd: join(invocation.root, invocation.cwd),
+                env: sessionEnvironment(process.env, scratch),
                 detached: true,
             })
             registerChild(child)

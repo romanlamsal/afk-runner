@@ -4,7 +4,7 @@ import { attempts, baseShaOf, type EventDetails, type EventLog, type Outcome } f
 import { fixerFault } from "../domain/fix.ts"
 import type { Git } from "../domain/git.ts"
 import { ticketOf } from "../domain/manifest.ts"
-import { transcriptPath } from "../domain/paths.ts"
+import { ticketScratch, transcriptPath } from "../domain/paths.ts"
 import { PROFILES } from "../domain/profiles.ts"
 import { fixerPrompt } from "../domain/prompts.ts"
 import type { PreparedRun } from "../domain/run.ts"
@@ -76,6 +76,7 @@ export const createFixService =
                 }),
                 root,
                 cwd: run.gate,
+                scratch: ticketScratch(spec, ticket),
                 transcriptPath: transcript,
                 resumeSessionId: undefined,
                 outputSchema: undefined,

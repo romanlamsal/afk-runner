@@ -14,6 +14,11 @@ export type AgentInvocation = {
     root: string
     /** The worktree to run in, relative to the target repository. `.` is the repository itself. */
     cwd: string
+    /**
+     * Where this session's scratch lives, as a path under the repository's own temp directory. The
+     * same for every attempt at one ticket, so a resumed session can read what its predecessor wrote.
+     */
+    scratch: string
     /** Where the stream is written as it arrives, relative to the target repository. */
     transcriptPath: string
     /** The session to continue. Only ever an id that was observed in a stream (ADR-0017). */

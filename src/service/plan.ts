@@ -4,7 +4,7 @@ import type { Clock } from "../domain/clock.ts"
 import type { EventDetails, EventLog, Outcome } from "../domain/events.ts"
 import type { Git } from "../domain/git.ts"
 import { type Manifest, type ManifestStore, manifestJsonSchema, readPlannedManifest } from "../domain/manifest.ts"
-import { transcriptPath } from "../domain/paths.ts"
+import { runScratch, transcriptPath } from "../domain/paths.ts"
 import { PROFILES } from "../domain/profiles.ts"
 import { plannerPrompt } from "../domain/prompts.ts"
 import { attemptWithAgent } from "./attempt.ts"
@@ -71,6 +71,7 @@ export const createPlanService =
                 prompt: plannerPrompt(spec, asked.pinned),
                 root,
                 cwd: ".",
+                scratch: runScratch(spec, "plan"),
                 transcriptPath: transcript,
                 resumeSessionId: undefined,
                 outputSchema: manifestJsonSchema(asked.pinned),

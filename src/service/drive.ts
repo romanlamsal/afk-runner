@@ -9,6 +9,7 @@ import type { RunGate } from "./gate.ts"
 import type { ImplementTicket } from "./implement.ts"
 import type { MergeTicket } from "./merge.ts"
 import type { PrepareTicket } from "./prepare.ts"
+import type { ProveSpecBase } from "./prove.ts"
 import type { RebaseTicket } from "./rebase.ts"
 import type { ResolveTicket } from "./resolve.ts"
 import type { RevertTicket } from "./revert.ts"
@@ -40,6 +41,8 @@ export type DriveDeps = {
     interrupts: Interrupts
     /** The squash onto the spec branch, and the trailer cross-check that guards it (ADR-0026). */
     merge: MergeTicket
+    /** The proof of the spec base, asked for once before the first ticket starts (ADR-0044). */
+    proveBase: ProveSpecBase
     /** The pass a ticket a step left broken gets, mid-run and on a resumed run alike (ADR-0012). */
     prepare: PrepareTicket
     /** The head of the merge track: every ticket onto the tip, always (ADR-0005). */
@@ -80,6 +83,7 @@ export const createDriveService =
         merge,
         now,
         prepare,
+        proveBase,
         rebase,
         resolve,
         revert,
@@ -90,6 +94,9 @@ export const createDriveService =
         const { root, spec, manifest } = run
         const inFlight = new Map<Action, Promise<Settled>>()
         let halt: string | undefined
+        // Per process, deliberately: a green from an earlier start is not trusted, because the base
+        // is cut from local trunk and may have moved since (ADR-0044).
+        let proved = false
 
         // Watched from before the first pass until after the last, and stopped by the loop itself:
         // stopping draws the log as it stands, so the frame left on screen is what the run came to.
@@ -107,6 +114,7 @@ export const createDriveService =
                     // Two things drain, for one reason: nothing new starts, and what is running
                     // finishes and records. The run stopping itself, and the operator stopping it.
                     draining: halt !== undefined || interrupts.draining(),
+                    proved,
                 })
 
                 if (actions.some(action => action.kind === "finish")) {
@@ -128,6 +136,12 @@ export const createDriveService =
                 // merge is ever handed out is the decision function's rule, not a lock held here
                 // (ADR-0006).
                 for (const action of actions) {
+                    if (action.kind === "prove") {
+                        inFlight.set(
+                            action,
+                            proveBase(run).then(result => ({ action, result })),
+                        )
+                    }
                     if (action.kind === "setup") {
                         inFlight.set(
                             action,
@@ -192,6 +206,9 @@ export const createDriveService =
 
                 const settled = await Promise.race(inFlight.values())
                 inFlight.delete(settled.action)
+                if (settled.action.kind === "prove" && settled.result.outcome === "ok") {
+                    proved = true
+                }
                 if (settled.result.outcome === "halted" && halt === undefined) {
                     halt = settled.result.reason
                 }

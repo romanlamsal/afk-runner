@@ -115,6 +115,12 @@ before it records a verdict, and what the revert asks about the tip it leaves be
 is a statement about the ticket that just failed rather than one that passed (ADR-0009).
 _Avoid_: re-gating, checking, validating
 
+**Base proof**:
+Proving the branch once, after planning and before the first implementer, so that a red spec base
+halts the run instead of reaching every ticket. A run-level step: it names no ticket, so a red one
+leaves the run not started. Skipped once any ticket has merged onto the spec branch (ADR-0044).
+_Avoid_: pre-gate, baseline check, smoke test
+
 **Gate worktree**:
 The single long-lived worktree holding the spec branch checked out, and the sole writer to it.
 _Avoid_: main worktree, scratch worktree
