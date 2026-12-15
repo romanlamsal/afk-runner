@@ -27,7 +27,11 @@ where nothing is verified.
 ## Considered options
 
 - **An unlogged check in `start.ts`.** Rejected. It is invisible on the board, and it breaks
-  ADR-0026: a step the decision function cannot see.
+  ADR-0026: a step the decision function cannot see. The logged proof is visible because the board
+  reads it: rows read only events naming their ticket, so `boardOf` derives a run-level line from
+  the last ticketless event, drawn above the rows while the proof runs, is interrupted or is red
+  (`proving spec base · 1m12s`), and gone once green. Read off the log, it is the same line in the
+  runner, `--board-only` and a replay (ADR-0030, ADR-0034).
 - **Trust a recorded green on resume.** Rejected. The base may have moved since.
 
 ## Consequences

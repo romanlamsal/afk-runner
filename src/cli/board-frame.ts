@@ -2,12 +2,13 @@ import {
     type BoardNotice,
     type BoardNoticeKind,
     type BoardRow,
+    type BoardRunStep,
     type BoardStep,
     type BoardView,
     dead,
     type SettledOutcome,
 } from "../domain/board.ts"
-import type { Conclusion } from "../domain/events.ts"
+import type { Conclusion, Step } from "../domain/events.ts"
 import { type Line, plain, type Role, type Span, widthOf } from "./board-span.ts"
 
 /**
@@ -34,6 +35,10 @@ import { type Line, plain, type Role, type Span, widthOf } from "./board-span.ts
  * The block's height is therefore the row count, whatever the view says, so it never grows or
  * shrinks while somebody is reading it. That is also why a row is cut rather than wrapped on a
  * terminal too narrow to hold it: a wrapped row would break the one property the layout rests on.
+ *
+ * Over the block sits the run-level step, where the log left one running or red: a line about the
+ * run rather than a ticket, which no row reads (ADR-0044). It goes the moment the step goes green, so
+ * a run past its proof draws the rows alone.
  *
  * Under the block sit the notices, what the run says about itself rather than about a ticket, and
  * under those the footer: when the last thing happened. A notice appended under the rows moves no row
@@ -101,6 +106,47 @@ const CONCLUSION_ROLES: Record<Conclusion, Role> = {
  * therefore the run's tally, and the trail is only consulted when one of them is odd (ADR-0033).
  */
 const verdictOf = (row: BoardRow): Role => (row.conclusion === undefined ? "plain" : CONCLUSION_ROLES[row.conclusion])
+
+/**
+ * What a run-level step is doing, in the words the operator reads. A step not named here is written
+ * as its own name, which is still the truth about it.
+ */
+const RUN_STEP_TEXT: Partial<Record<Step, string>> = {
+    plan: "planning",
+    prove: "proving spec base",
+    "pull-request": "writing pull request",
+}
+
+/** What sets the run-level line's parts off from one another. */
+const RUN_SEPARATOR = "·"
+
+/** Where a run-level step stands, as the role its words are read at. */
+const runRoleOf = (run: BoardRunStep): Role => (run.state === "settled" ? SETTLED_ROLES[run.outcome] : run.state)
+
+/**
+ * The run-level line: what the step is doing, then how long it has been at it, that nothing is
+ * behind it any more, or what it came to and why. Wrapped rather than cut, like a notice: the reason a
+ * proof went red is the one thing the operator needs off it.
+ */
+const runLines = (run: BoardRunStep, width: number): readonly Line[] => {
+    const role = runRoleOf(run)
+    const said = (text: string): readonly Span[] => text.split(" ").map(word => ({ text: word, role }))
+    const parts: (readonly Span[])[] = [
+        said(RUN_STEP_TEXT[run.step] ?? run.step),
+        ...(run.state === "settled" ? [said(run.outcome)] : []),
+        ...(run.state === "interrupted" ? [said("interrupted")] : []),
+        ...(run.state === "running" && run.elapsed !== undefined ? [[plain(elapsedText(run.elapsed))]] : []),
+        ...(run.detail === undefined ? [] : [wordsOf(run.detail)]),
+    ]
+    return wrapped(
+        parts.flatMap((part, index) => (index === 0 ? part : [plain(RUN_SEPARATOR), ...part])),
+        width,
+    )
+}
+
+/** The run-level line's lines, and none where the view carries no run-level step. */
+const runBlock = (view: BoardView, width: number): readonly (readonly Line[])[] =>
+    view.run === undefined ? [] : [runLines(view.run, width)]
 
 /** A row's ticket number, at the verdict the run has reached about it. */
 const numberSpan = (row: BoardRow): Span => ({ text: `${row.ticket}`, role: verdictOf(row) })
@@ -301,8 +347,12 @@ const rowLine = (row: BoardRow, width: number): Line => {
     )
 }
 
-/** The rows and the notices under them, in the order they arrived: everything a window scrolls. */
+/**
+ * The run-level line, the rows and the notices under them, in the order they arrived: everything a
+ * window scrolls.
+ */
 const blocksOf = (view: BoardView, width: number, notices: readonly BoardNotice[]): readonly (readonly Line[])[] => [
+    ...runBlock(view, width),
     ...view.rows.map(row => [rowLine(row, width)]),
     ...notices.map(notice => wrapped(wordsOf(notice.line), width)),
 ]
@@ -474,6 +524,7 @@ export const boardWhole = (
     const footer = footerOf(view, notices)
     return [
         ...printed(before, width),
+        ...runBlock(view, width).flat(),
         ...view.rows.map(row => rowLine(row, width)),
         ...(footer === undefined ? [] : wrapped(footer, width)),
         ...notices.flatMap(notice => wrapped(wordsOf(notice.line), width)),

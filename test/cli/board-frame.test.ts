@@ -11,6 +11,7 @@ import { type Line, type Span, textOf, widthOf } from "../../src/cli/board-span.
 import {
     type BoardNotice,
     type BoardRow,
+    type BoardRunStep,
     type BoardStep,
     type BoardView,
     type SettledOutcome,
@@ -277,6 +278,38 @@ describe("boardFrame", () => {
  * it, because the writer redraws the whole frame every time (ADR-0029, ADR-0042).
  */
 /** How long a running step has been going, at the end of its row and nowhere else (ADR-0034). */
+describe("boardFrame: the run-level step", () => {
+    it.each([
+        [
+            "running",
+            { step: "prove", state: "running", detail: undefined, elapsed: 72_000 },
+            "proving spec base · 1m12s",
+        ],
+        [
+            "interrupted",
+            { step: "prove", state: "interrupted", detail: undefined, elapsed: undefined },
+            "proving spec base · interrupted",
+        ],
+        [
+            "red",
+            { step: "prove", state: "settled", outcome: "failed", detail: "verify exited 1", elapsed: undefined },
+            "proving spec base · failed · verify exited 1",
+        ],
+    ] as const satisfies readonly (readonly [string, BoardRunStep, string])[])(
+        "should draw a proof %s as one line above the rows",
+        (_case, run, expected) => {
+            // given
+            const view: BoardView = { ...VIEW, run }
+
+            // when
+            const lines = boardFrame(view, WIDE).map(textOf)
+
+            // then
+            expect(lines).toEqual([expected, `    7  ${TRAIL}`, `  108  ${TRAIL}`])
+        },
+    )
+})
+
 describe("boardFrame: the elapsed figure", () => {
     it("should end a row with a running step in how long it has been going", () => {
         // given

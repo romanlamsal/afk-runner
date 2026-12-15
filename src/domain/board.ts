@@ -168,6 +168,27 @@ export type BoardRow = {
 export const dead = (row: BoardRow): boolean => row.conclusion === "failed" || row.conclusion === "skipped"
 
 /**
+ * The run-level step the log left unfinished or red: a step about the run rather than a ticket, so
+ * no row reads it (ADR-0028). It is the proof of the spec base in practice — the one run-level step
+ * that runs while the board owns the terminal (ADR-0044) — but nothing here is about `prove` by name.
+ *
+ * Its weights are a row step's, less *ahead*: a run-level step the log has not reached is no news,
+ * and one that went green is no news either, so neither is carried at all.
+ */
+export type BoardRunStep = (
+    | { step: Step; state: "settled"; outcome: Exclude<SettledOutcome, "ok"> }
+    | { step: Step; state: "running" | "interrupted" }
+) & {
+    /** Why it came to what it did, where the event gave a reason. Nothing while it is going. */
+    detail: string | undefined
+    /**
+     * How long it has been going, as a row's elapsed figure is counted: from its start event to the
+     * instant handed in, and only while the run is live and the step is running.
+     */
+    elapsed: number | undefined
+}
+
+/**
  * What a run shows while it runs. The row set is the manifest's tickets, so it never grows, never
  * shrinks and never reorders: the board's height is invariant for the whole run.
  */
@@ -183,6 +204,12 @@ export type BoardView = {
      * thing the instant is used for (ADR-0034).
      */
     at: string | undefined
+    /**
+     * The run-level step the log's last ticketless event leaves running, interrupted or red, and
+     * nothing where that event went green or there is none. Optional so a view drawn by hand needs
+     * no word about a run-level step; `boardOf` always says.
+     */
+    run?: BoardRunStep | undefined
 }
 
 /**
@@ -253,6 +280,13 @@ const outcomeAt = (events: readonly LifecycleEvent[], ticket: number, step: Step
 const runningStep = (events: readonly LifecycleEvent[], ticket: number): Step | undefined =>
     running(events, ticket) ? brokenStep(events, ticket) : undefined
 
+/** How long since a start event's instant, at `now`. */
+const sinceStart = (at: string, now: Date): number | undefined => {
+    const started = new Date(at).getTime()
+    // An unreadable instant is no instant rather than time zero; a clock behind the log is no time.
+    return Number.isNaN(started) ? undefined : Math.max(0, now.getTime() - started)
+}
+
 /**
  * How long the ticket's running step has been going at `now`, or nothing where it has none. The
  * start is the ticket's last event, because a ticket with a step running is one whose last word is
@@ -263,9 +297,7 @@ const elapsedOf = (events: readonly LifecycleEvent[], ticket: number, now: Date)
     if (last?.outcome !== "running") {
         return undefined
     }
-    const started = new Date(last.at).getTime()
-    // An unreadable instant is no instant rather than time zero; a clock behind the log is no time.
-    return Number.isNaN(started) ? undefined : Math.max(0, now.getTime() - started)
+    return sinceStart(last.at, now)
 }
 
 /**
@@ -370,6 +402,25 @@ const trailOf = (
     })
 
 /**
+ * The run-level step, read off the log's last ticketless event. Running where the run is live,
+ * interrupted where nothing holds it, settled where it ended — and nothing at all once it ended
+ * green, because a proof that passed has nothing more to tell the operator.
+ */
+const runStepOf = (events: readonly LifecycleEvent[], now: Date, live: boolean): BoardRunStep | undefined => {
+    const last = events.findLast(event => event.ticket === undefined)
+    if (last === undefined || last.outcome === "ok") {
+        return undefined
+    }
+    if (last.outcome !== "running") {
+        return { step: last.step, state: "settled", outcome: last.outcome, detail: last.detail, elapsed: undefined }
+    }
+    if (!live) {
+        return { step: last.step, state: "interrupted", detail: undefined, elapsed: undefined }
+    }
+    return { step: last.step, state: "running", detail: undefined, elapsed: sinceStart(last.at, now) }
+}
+
+/**
  * The whole view, as a pure function of the manifest, the log, the instant it is derived at, when
  * each running step last wrote, where those are to hand, and whether the run is live. Every one of
  * them is handed in rather than read, so the same inputs are the same view wherever they are drawn —
@@ -389,6 +440,7 @@ export const boardOf = (
     // The log is append-only, so its last line is the last thing that happened: the order it was
     // written in is the order it happened in, and no event is ever rewritten (ADR-0011).
     at: events.at(-1)?.at,
+    run: runStepOf(events, now, live),
     rows: manifest.tickets.map(ticket => {
         const track = trackOf(events, ticket.number)
         const open = runningStep(events, ticket.number)
