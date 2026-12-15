@@ -37,7 +37,7 @@ where nothing is verified.
 - A red base costs no agent invocation.
 - The board shows the proof. Rows read only events naming their ticket, so `boardOf` derives a
   run-level line from the last ticketless event: drawn above the rows while the proof runs, is
-  interrupted or is red (`proving spec base · 1m12s`, red with its reason), and gone once green.
+  interrupted or is red (`prove | 1m12s`, or `prove | <reason>` once red), and gone once green.
   Read off the log, it is the same line in the runner, `--board-only` and a replay (ADR-0030,
   ADR-0034). It is the one line over the rows that comes and goes, so the block shifts by it once,
   when the proof goes green — before any row has anything to say. ADR-0031's height claim holds

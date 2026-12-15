@@ -7,7 +7,7 @@ import {
     offsetAbove,
     printedLines,
 } from "../../src/cli/board-frame.ts"
-import { type Line, type Span, textOf, widthOf } from "../../src/cli/board-span.ts"
+import { type Line, type Role, type Span, textOf, widthOf } from "../../src/cli/board-span.ts"
 import {
     type BoardNotice,
     type BoardRow,
@@ -294,12 +294,12 @@ describe("boardFrame", () => {
 /** The run-level step, over the rows: what the run itself is doing, which no row reads (ADR-0044). */
 describe("boardFrame: the run-level step", () => {
     it.each([
-        ["running", { step: "prove", state: "running", elapsed: 72_000 }, "proving spec base · 1m12s"],
-        ["interrupted", { step: "prove", state: "interrupted" }, "proving spec base · interrupted"],
+        ["running", { step: "prove", state: "running", elapsed: 72_000 }, "prove | 1m12s"],
+        ["interrupted", { step: "prove", state: "interrupted" }, "prove"],
         [
             "red",
             { step: "prove", state: "settled", outcome: "failed", detail: "verify exited 1" },
-            "proving spec base · failed · verify exited 1",
+            "prove | verify exited 1",
         ],
     ] as const satisfies readonly (readonly [string, BoardRunStep, string])[])(
         "should draw a proof %s as one line above the rows",
@@ -314,13 +314,26 @@ describe("boardFrame: the run-level step", () => {
             expect(lines).toEqual([expected, `    7  ${TRAIL}`, `  108  ${TRAIL}`])
         },
     )
+
+    it.each([
+        ["running", { step: "prove", state: "running", elapsed: 72_000 }, "running"],
+        ["interrupted", { step: "prove", state: "interrupted" }, "interrupted"],
+        ["red", { step: "prove", state: "settled", outcome: "failed", detail: "verify exited 1" }, "failed"],
+    ] as const satisfies readonly (readonly [string, BoardRunStep, Role])[])(
+        "should read only the step's name at the role of a proof %s, as a row reads its step",
+        (_case, run, role) => {
+            // given
+            const view: BoardView = { ...VIEW, run }
+
+            // when
+            const [line] = boardFrame(view, WIDE)
+
+            // then
+            expect(line?.filter(span => span.role !== "plain")).toEqual([{ text: "prove", role }])
+        },
+    )
 })
 
-/**
- * The footer is what is about the run rather than about a ticket, and it sits under every row. It
- * may grow — a notice arrives, and a long one takes several lines — and growing moves nothing above
- * it, because the writer redraws the whole frame every time (ADR-0029, ADR-0042).
- */
 /** How long a running step has been going, at the end of its row and nowhere else (ADR-0034). */
 describe("boardFrame: the elapsed figure", () => {
     it("should end a row with a running step in how long it has been going", () => {
@@ -485,6 +498,11 @@ describe("elapsedText", () => {
     })
 })
 
+/**
+ * The footer is what is about the run rather than about a ticket, and it sits under every row. It
+ * may grow — a notice arrives, and a long one takes several lines — and growing moves nothing above
+ * it, because the writer redraws the whole frame every time (ADR-0029, ADR-0042).
+ */
 describe("boardFrame: the footer", () => {
     const AT = "2026-09-15T11:18:38.314Z"
 
