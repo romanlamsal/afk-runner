@@ -851,3 +851,67 @@ describe("writers: where the running steps write", () => {
         expect(paths).toEqual(["t7.jsonl", "t8.log"])
     })
 })
+
+/**
+ * The run-level line: what the log's last ticketless event says about the run itself, which no row
+ * reads because no row's ticket is named on it (ADR-0028, ADR-0044).
+ */
+describe("boardOf: the run-level step", () => {
+    /** A run-level event: the step and what it came to, at an instant and naming no ticket. */
+    const runEvent = (step: Step, outcome: Outcome, at: string, detail?: string): LifecycleEvent => ({
+        step,
+        outcome,
+        at,
+        ...(detail === undefined ? {} : { detail }),
+    })
+
+    const PLANNED = [
+        runEvent("plan", "running", "2026-09-15T11:00:00.000Z"),
+        runEvent("plan", "ok", "2026-09-15T11:17:00.000Z"),
+    ]
+
+    const PROVING = [...PLANNED, runEvent("prove", "running", "2026-09-15T11:18:24.314Z")]
+
+    it.each([
+        [
+            "running, with how long it has been going, in a live run",
+            PROVING,
+            true,
+            { step: "prove", state: "running", elapsed: 72_000 },
+        ],
+        ["interrupted where nothing holds the run's lock", PROVING, false, { step: "prove", state: "interrupted" }],
+        [
+            "red, with the reason its event gave",
+            [...PROVING, runEvent("prove", "failed", "2026-09-15T11:19:30.000Z", "verify exited 1")],
+            true,
+            { step: "prove", state: "settled", outcome: "failed", detail: "verify exited 1" },
+        ],
+    ] as const)("should carry the proof %s", (_case, events, live, expected) => {
+        // given: a proof started 72 seconds before the view is derived
+        const log = events
+
+        // when
+        const view = boardOf(MANIFEST, log, NOW, undefined, live)
+
+        // then
+        expect(view.run).toEqual(expected)
+    })
+
+    it.each([
+        ["a log with no run-level event", []],
+        ["a plan that went green", PLANNED],
+        [
+            "a proof that went green",
+            [...PROVING, runEvent("prove", "ok", "2026-09-15T11:19:30.000Z"), event(7, "setup", "running")],
+        ],
+    ] as const)("should carry no run-level step for %s", (_case, events) => {
+        // given
+        const log = events
+
+        // when
+        const view = boardOf(MANIFEST, log, NOW, undefined, true)
+
+        // then
+        expect(view.run).toBeUndefined()
+    })
+})
