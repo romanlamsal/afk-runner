@@ -870,47 +870,31 @@ describe("boardOf: the run-level step", () => {
         runEvent("plan", "ok", "2026-09-15T11:17:00.000Z"),
     ]
 
-    it("should carry the proof running, and how long it has been going", () => {
+    const PROVING = [...PLANNED, runEvent("prove", "running", "2026-09-15T11:18:24.314Z")]
+
+    it.each([
+        [
+            "running, with how long it has been going, in a live run",
+            PROVING,
+            true,
+            { step: "prove", state: "running", elapsed: 72_000 },
+        ],
+        ["interrupted where nothing holds the run's lock", PROVING, false, { step: "prove", state: "interrupted" }],
+        [
+            "red, with the reason its event gave",
+            [...PROVING, runEvent("prove", "failed", "2026-09-15T11:19:30.000Z", "verify exited 1")],
+            true,
+            { step: "prove", state: "settled", outcome: "failed", detail: "verify exited 1" },
+        ],
+    ] as const)("should carry the proof %s", (_case, events, live, expected) => {
         // given: a proof started 72 seconds before the view is derived
-        const events = [...PLANNED, runEvent("prove", "running", "2026-09-15T11:18:24.314Z")]
+        const log = events
 
         // when
-        const view = boardOf(MANIFEST, events, NOW, undefined, true)
+        const view = boardOf(MANIFEST, log, NOW, undefined, live)
 
         // then
-        expect(view.run).toEqual({ step: "prove", state: "running", detail: undefined, elapsed: 72_000 })
-    })
-
-    it("should carry the proof as interrupted where nothing holds the run's lock", () => {
-        // given
-        const events = [...PLANNED, runEvent("prove", "running", "2026-09-15T11:18:24.314Z")]
-
-        // when
-        const view = boardOf(MANIFEST, events, NOW, undefined, false)
-
-        // then
-        expect(view.run).toEqual({ step: "prove", state: "interrupted", detail: undefined, elapsed: undefined })
-    })
-
-    it("should carry a red proof with the reason its event gave", () => {
-        // given
-        const events = [
-            ...PLANNED,
-            runEvent("prove", "running", "2026-09-15T11:18:24.314Z"),
-            runEvent("prove", "failed", "2026-09-15T11:19:30.000Z", "verify exited 1"),
-        ]
-
-        // when
-        const view = boardOf(MANIFEST, events, NOW, undefined, true)
-
-        // then
-        expect(view.run).toEqual({
-            step: "prove",
-            state: "settled",
-            outcome: "failed",
-            detail: "verify exited 1",
-            elapsed: undefined,
-        })
+        expect(view.run).toEqual(expected)
     })
 
     it.each([
@@ -918,12 +902,7 @@ describe("boardOf: the run-level step", () => {
         ["a plan that went green", PLANNED],
         [
             "a proof that went green",
-            [
-                ...PLANNED,
-                runEvent("prove", "running", "2026-09-15T11:18:24.314Z"),
-                runEvent("prove", "ok", "2026-09-15T11:19:30.000Z"),
-                event(7, "setup", "running"),
-            ],
+            [...PROVING, runEvent("prove", "ok", "2026-09-15T11:19:30.000Z"), event(7, "setup", "running")],
         ],
     ] as const)("should carry no run-level step for %s", (_case, events) => {
         // given

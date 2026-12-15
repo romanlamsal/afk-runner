@@ -120,23 +120,20 @@ const RUN_STEP_TEXT: Partial<Record<Step, string>> = {
 /** What sets the run-level line's parts off from one another. */
 const RUN_SEPARATOR = "·"
 
-/** Where a run-level step stands, as the role its words are read at. */
-const runRoleOf = (run: BoardRunStep): Role => (run.state === "settled" ? SETTLED_ROLES[run.outcome] : run.state)
-
 /**
  * The run-level line: what the step is doing, then how long it has been at it, that nothing is
  * behind it any more, or what it came to and why. Wrapped rather than cut, like a notice: the reason a
  * proof went red is the one thing the operator needs off it.
  */
 const runLines = (run: BoardRunStep, width: number): readonly Line[] => {
-    const role = runRoleOf(run)
-    const said = (text: string): readonly Span[] => text.split(" ").map(word => ({ text: word, role }))
+    // Read at a step's role, as a row's step would be: a run-level step is never quiet.
+    const role = roleOf(run, false)
     const parts: (readonly Span[])[] = [
-        said(RUN_STEP_TEXT[run.step] ?? run.step),
-        ...(run.state === "settled" ? [said(run.outcome)] : []),
-        ...(run.state === "interrupted" ? [said("interrupted")] : []),
+        wordsOf(RUN_STEP_TEXT[run.step] ?? run.step, role),
+        ...(run.state === "settled" ? [wordsOf(run.outcome, role)] : []),
+        ...(run.state === "interrupted" ? [wordsOf("interrupted", role)] : []),
         ...(run.state === "running" && run.elapsed !== undefined ? [[plain(elapsedText(run.elapsed))]] : []),
-        ...(run.detail === undefined ? [] : [wordsOf(run.detail)]),
+        ...(run.state === "settled" && run.detail !== undefined ? [wordsOf(run.detail)] : []),
     ]
     return wrapped(
         parts.flatMap((part, index) => (index === 0 ? part : [plain(RUN_SEPARATOR), ...part])),
@@ -230,8 +227,9 @@ const fitted = (line: Line, width: number): Line => {
     return [...kept, plain(ELLIPSIS)]
 }
 
-/** A line's text as the words it is broken between, each of them plain. */
-const wordsOf = (text: string): readonly Span[] => text.split(" ").map(plain)
+/** A line's text as the words it is broken between, each of them read at `role`. */
+const wordsOf = (text: string, role: Role = "plain"): readonly Span[] =>
+    text.split(" ").map(word => ({ text: word, role }))
 
 /**
  * A notice or footer line as the lines the terminal can hold it in: broken between words where it

@@ -32,7 +32,7 @@ const row = (steps: readonly BoardStep[], rest: { track?: Track; detail?: string
     blockedBy: [],
 })
 
-const view = (...rows: readonly BoardRow[]): BoardView => ({ rows, at: undefined })
+const view = (...rows: readonly BoardRow[]): BoardView => ({ rows, at: undefined, run: undefined })
 
 const UNTOUCHED = row(trail({ setup: "ahead", implement: "ahead" }))
 

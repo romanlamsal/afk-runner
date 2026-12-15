@@ -27,14 +27,18 @@ where nothing is verified.
 ## Considered options
 
 - **An unlogged check in `start.ts`.** Rejected. It is invisible on the board, and it breaks
-  ADR-0026: a step the decision function cannot see. The logged proof is visible because the board
-  reads it: rows read only events naming their ticket, so `boardOf` derives a run-level line from
-  the last ticketless event, drawn above the rows while the proof runs, is interrupted or is red
-  (`proving spec base · 1m12s`), and gone once green. Read off the log, it is the same line in the
-  runner, `--board-only` and a replay (ADR-0030, ADR-0034).
+  ADR-0026: a step the decision function cannot see. The logged proof is visible: see the board
+  line under *Consequences*.
 - **Trust a recorded green on resume.** Rejected. The base may have moved since.
 
 ## Consequences
 
 - Every run with no merge pays one extra setup and verify.
 - A red base costs no agent invocation.
+- The board shows the proof. Rows read only events naming their ticket, so `boardOf` derives a
+  run-level line from the last ticketless event: drawn above the rows while the proof runs, is
+  interrupted or is red (`proving spec base · 1m12s`, red with its reason), and gone once green.
+  Read off the log, it is the same line in the runner, `--board-only` and a replay (ADR-0030,
+  ADR-0034). It is the one line over the rows that comes and goes, so the block shifts by it once,
+  when the proof goes green — before any row has anything to say. ADR-0031's height claim holds
+  from then on.

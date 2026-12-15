@@ -272,7 +272,9 @@ _Avoid_: result, final status, verdict
 
 **Board**:
 What a run shows while it runs: every ticket of the spec, one row each, then its notices and its
-footer. On a terminal too short for it and for what afk printed around it, the operator scrolls the
+footer. Over the rows, while a run-level step the log left open or red is about the run rather than
+a ticket — the proof of the spec base — one line says so (`proving spec base · 1m12s`), with its
+reason once red; it is gone once that step is green (ADR-0044). On a terminal too short for it and for what afk printed around it, the operator scrolls the
 whole; only the footer stays put. It has the terminal's alternate screen to itself while it runs,
 and once the run is over it is drawn once more, whole, on the main screen. A row is the ticket's
 number, its trail, and — where a step is running — how long that

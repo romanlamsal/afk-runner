@@ -175,22 +175,30 @@ export const dead = (row: BoardRow): boolean => row.conclusion === "failed" || r
  * Its weights are a row step's, less *ahead*: a run-level step the log has not reached is no news,
  * and one that went green is no news either, so neither is carried at all.
  */
-export type BoardRunStep = (
-    | { step: Step; state: "settled"; outcome: Exclude<SettledOutcome, "ok"> }
-    | { step: Step; state: "running" | "interrupted" }
-) & {
-    /** Why it came to what it did, where the event gave a reason. Nothing while it is going. */
-    detail: string | undefined
-    /**
-     * How long it has been going, as a row's elapsed figure is counted: from its start event to the
-     * instant handed in, and only while the run is live and the step is running.
-     */
-    elapsed: number | undefined
-}
+export type BoardRunStep =
+    | {
+          step: Step
+          state: "settled"
+          outcome: Exclude<SettledOutcome, "ok">
+          /** Why it came to what it did, where the event gave a reason. */
+          detail: string | undefined
+      }
+    | {
+          step: Step
+          state: "running"
+          /**
+           * How long it has been going, counted as a row's elapsed figure is: from its start event
+           * to the instant handed in. Nothing where the start carried no instant a clock reads.
+           */
+          elapsed: number | undefined
+      }
+    | { step: Step; state: "interrupted" }
 
 /**
  * What a run shows while it runs. The row set is the manifest's tickets, so it never grows, never
- * shrinks and never reorders: the board's height is invariant for the whole run.
+ * shrinks and never reorders. The run-level line over it is the one exception to a fixed height: it
+ * is there while the proof runs or is red and gone once it is green, which happens before any row
+ * has anything to say (ADR-0044).
  */
 export type BoardView = {
     rows: readonly BoardRow[]
@@ -206,10 +214,9 @@ export type BoardView = {
     at: string | undefined
     /**
      * The run-level step the log's last ticketless event leaves running, interrupted or red, and
-     * nothing where that event went green or there is none. Optional so a view drawn by hand needs
-     * no word about a run-level step; `boardOf` always says.
+     * nothing where that event went green or there is none.
      */
-    run?: BoardRunStep | undefined
+    run: BoardRunStep | undefined
 }
 
 /**
@@ -412,12 +419,11 @@ const runStepOf = (events: readonly LifecycleEvent[], now: Date, live: boolean):
         return undefined
     }
     if (last.outcome !== "running") {
-        return { step: last.step, state: "settled", outcome: last.outcome, detail: last.detail, elapsed: undefined }
+        return { step: last.step, state: "settled", outcome: last.outcome, detail: last.detail }
     }
-    if (!live) {
-        return { step: last.step, state: "interrupted", detail: undefined, elapsed: undefined }
-    }
-    return { step: last.step, state: "running", detail: undefined, elapsed: sinceStart(last.at, now) }
+    return live
+        ? { step: last.step, state: "running", elapsed: sinceStart(last.at, now) }
+        : { step: last.step, state: "interrupted" }
 }
 
 /**

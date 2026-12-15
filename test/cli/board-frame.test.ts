@@ -79,6 +79,7 @@ const MERGING = trail({ setup: "ok", implement: "ok", rebase: "ok", merge: "runn
 /** A view with a row on each track, which is the shape the one block has to hold. */
 const VIEW: BoardView = {
     at: undefined,
+    run: undefined,
     rows: [
         row(7, "Implement the slate", "merge", MERGING),
         row(108, "Rebase onto the spec branch", "implement", IMPLEMENTING),
@@ -116,7 +117,7 @@ describe("boardFrame", () => {
         ["a ticket the merge track has taken", row(7, "A ticket", "merge", MERGING)],
     ] as const)("should write every step, in order, for %s, whatever track it is on", (_case, only) => {
         // given
-        const view: BoardView = { at: undefined, rows: [only] }
+        const view: BoardView = { at: undefined, run: undefined, rows: [only] }
 
         // when
         const [line] = boardFrame(view, WIDE).map(textOf)
@@ -132,7 +133,7 @@ describe("boardFrame", () => {
         ["a step that failed", trail({ setup: "failed" })],
     ] as const)("should write the same trail whatever %s is read at", (_case, steps) => {
         // given
-        const view: BoardView = { at: undefined, rows: [row(7, "A ticket", "implement", steps)] }
+        const view: BoardView = { at: undefined, run: undefined, rows: [row(7, "A ticket", "implement", steps)] }
 
         // when
         const [line] = boardFrame(view, WIDE).map(textOf)
@@ -146,9 +147,14 @@ describe("boardFrame", () => {
         const others = [row(7, "A ticket", "merge", MERGING)]
         const implementing: BoardView = {
             at: undefined,
+            run: undefined,
             rows: [...others, row(108, "Another", "implement", IMPLEMENTING)],
         }
-        const merging: BoardView = { at: undefined, rows: [...others, row(108, "Another", "merge", MERGING)] }
+        const merging: BoardView = {
+            at: undefined,
+            run: undefined,
+            rows: [...others, row(108, "Another", "merge", MERGING)],
+        }
         const was = boardFrame(implementing, WIDE).findIndex(line => textOf(line).startsWith("  108"))
 
         // when
@@ -163,7 +169,7 @@ describe("boardFrame", () => {
         const waiting = row(7, "A ticket", "implement", trail({ setup: "ok", implement: "ok" }), { waiting: true })
 
         // when
-        const [line] = boardFrame({ at: undefined, rows: [waiting] }, WIDE).map(textOf)
+        const [line] = boardFrame({ at: undefined, run: undefined, rows: [waiting] }, WIDE).map(textOf)
 
         // then
         expect(line).toBe(`    7  ${TRAIL} waiting`)
@@ -174,7 +180,11 @@ describe("boardFrame", () => {
         ["a ticket blocked by one that will not land", trail({ implement: "skipped" }), "skipped"],
     ] as const)("should mark %s dead where it died", (_case, steps, conclusion) => {
         // given
-        const view: BoardView = { at: undefined, rows: [row(7, "A ticket", "implement", steps, { conclusion })] }
+        const view: BoardView = {
+            at: undefined,
+            run: undefined,
+            rows: [row(7, "A ticket", "implement", steps, { conclusion })],
+        }
 
         // when
         const [line] = boardFrame(view, WIDE).map(textOf)
@@ -188,7 +198,7 @@ describe("boardFrame", () => {
         const verified = row(7, "A ticket", "merge", trail({ gate: "ok" }), { conclusion: "verified" })
 
         // when
-        const [line] = boardFrame({ at: undefined, rows: [verified] }, WIDE).map(textOf)
+        const [line] = boardFrame({ at: undefined, run: undefined, rows: [verified] }, WIDE).map(textOf)
 
         // then
         expect(line).toBe(`    7  ${TRAIL}`)
@@ -199,7 +209,7 @@ describe("boardFrame", () => {
         const stuck = row(7, "A ticket", "merge", trail({ rebase: "ok", revert: "running" }))
 
         // when
-        const [line] = boardFrame({ at: undefined, rows: [stuck] }, WIDE).map(textOf)
+        const [line] = boardFrame({ at: undefined, run: undefined, rows: [stuck] }, WIDE).map(textOf)
 
         // then
         expect(line).toBe(`    7  ${TRAIL}`)
@@ -211,7 +221,11 @@ describe("boardFrame", () => {
         [12345, "12345  "],
     ] as const)("should write ticket %i right-aligned into five columns with no prefix", (ticket, written) => {
         // given
-        const view: BoardView = { at: undefined, rows: [row(ticket, "A ticket", "implement", IMPLEMENTING)] }
+        const view: BoardView = {
+            at: undefined,
+            run: undefined,
+            rows: [row(ticket, "A ticket", "implement", IMPLEMENTING)],
+        }
 
         // when
         const [line] = boardFrame(view, WIDE).map(textOf)
@@ -222,7 +236,11 @@ describe("boardFrame", () => {
 
     it("should not render the issue title", () => {
         // given
-        const view: BoardView = { at: undefined, rows: [row(7, "Implement the slate", "implement", IMPLEMENTING)] }
+        const view: BoardView = {
+            at: undefined,
+            run: undefined,
+            rows: [row(7, "Implement the slate", "implement", IMPLEMENTING)],
+        }
 
         // when
         const lines = boardFrame(view, WIDE).map(textOf)
@@ -237,7 +255,7 @@ describe("boardFrame", () => {
         ["a verified ticket", row(12345, "A third", "merge", trail({ gate: "ok" }), { conclusion: "verified" })],
     ] as const)("should hold %s within an eighty-column terminal, uncut", (_case, only) => {
         // given
-        const view: BoardView = { at: undefined, rows: [only] }
+        const view: BoardView = { at: undefined, run: undefined, rows: [only] }
 
         // when
         const [line] = boardFrame(view, 80).map(textOf)
@@ -250,6 +268,7 @@ describe("boardFrame", () => {
         // given
         const view: BoardView = {
             at: undefined,
+            run: undefined,
             rows: [row(7, "A ticket", "implement", IMPLEMENTING)],
         }
 
@@ -262,7 +281,7 @@ describe("boardFrame", () => {
 
     it("should mark a truncated row as cut", () => {
         // given
-        const view: BoardView = { at: undefined, rows: [row(7, "A ticket", "implement", IMPLEMENTING)] }
+        const view: BoardView = { at: undefined, run: undefined, rows: [row(7, "A ticket", "implement", IMPLEMENTING)] }
 
         // when
         const lines = boardFrame(view, 32).map(textOf)
@@ -272,27 +291,14 @@ describe("boardFrame", () => {
     })
 })
 
-/**
- * The footer is what is about the run rather than about a ticket, and it sits under every row. It
- * may grow — a notice arrives, and a long one takes several lines — and growing moves nothing above
- * it, because the writer redraws the whole frame every time (ADR-0029, ADR-0042).
- */
-/** How long a running step has been going, at the end of its row and nowhere else (ADR-0034). */
+/** The run-level step, over the rows: what the run itself is doing, which no row reads (ADR-0044). */
 describe("boardFrame: the run-level step", () => {
     it.each([
-        [
-            "running",
-            { step: "prove", state: "running", detail: undefined, elapsed: 72_000 },
-            "proving spec base · 1m12s",
-        ],
-        [
-            "interrupted",
-            { step: "prove", state: "interrupted", detail: undefined, elapsed: undefined },
-            "proving spec base · interrupted",
-        ],
+        ["running", { step: "prove", state: "running", elapsed: 72_000 }, "proving spec base · 1m12s"],
+        ["interrupted", { step: "prove", state: "interrupted" }, "proving spec base · interrupted"],
         [
             "red",
-            { step: "prove", state: "settled", outcome: "failed", detail: "verify exited 1", elapsed: undefined },
+            { step: "prove", state: "settled", outcome: "failed", detail: "verify exited 1" },
             "proving spec base · failed · verify exited 1",
         ],
     ] as const satisfies readonly (readonly [string, BoardRunStep, string])[])(
@@ -310,13 +316,19 @@ describe("boardFrame: the run-level step", () => {
     )
 })
 
+/**
+ * The footer is what is about the run rather than about a ticket, and it sits under every row. It
+ * may grow — a notice arrives, and a long one takes several lines — and growing moves nothing above
+ * it, because the writer redraws the whole frame every time (ADR-0029, ADR-0042).
+ */
+/** How long a running step has been going, at the end of its row and nowhere else (ADR-0034). */
 describe("boardFrame: the elapsed figure", () => {
     it("should end a row with a running step in how long it has been going", () => {
         // given
         const busy = row(7, "A ticket", "implement", IMPLEMENTING, { elapsed: 58_000 })
 
         // when
-        const [line] = boardFrame({ at: undefined, rows: [busy] }, WIDE).map(textOf)
+        const [line] = boardFrame({ at: undefined, run: undefined, rows: [busy] }, WIDE).map(textOf)
 
         // then
         expect(line).toBe(`    7  ${TRAIL} | 58s`)
@@ -327,7 +339,7 @@ describe("boardFrame: the elapsed figure", () => {
         const settled = row(7, "A ticket", "implement", trail({ setup: "ok", implement: "ok" }))
 
         // when
-        const [line] = boardFrame({ at: undefined, rows: [settled] }, WIDE).map(textOf)
+        const [line] = boardFrame({ at: undefined, run: undefined, rows: [settled] }, WIDE).map(textOf)
 
         // then
         expect(line).toBe(`    7  ${TRAIL}`)
@@ -339,7 +351,7 @@ describe("boardFrame: the elapsed figure", () => {
         const idle = row(8, "A ticket", "implement", IMPLEMENTING)
 
         // when
-        const lines = boardFrame({ at: undefined, rows: [busy, idle] }, WIDE).map(textOf)
+        const lines = boardFrame({ at: undefined, run: undefined, rows: [busy, idle] }, WIDE).map(textOf)
 
         // then
         expect(lines.map(line => line.slice(0, 7 + TRAIL.length))).toEqual([`    7  ${TRAIL}`, `    8  ${TRAIL}`])
@@ -352,7 +364,7 @@ describe("boardFrame: the elapsed figure", () => {
             const rows = [7, 8, 9].map(ticket => row(ticket, "A ticket", "implement", IMPLEMENTING, { elapsed }))
 
             // when
-            const lines = boardFrame({ at: undefined, rows }, WIDE)
+            const lines = boardFrame({ at: undefined, run: undefined, rows }, WIDE)
 
             // then
             expect(lines).toHaveLength(3)
@@ -370,7 +382,7 @@ describe("boardFrame: what a ticket is blocked by", () => {
         const blocked = row(14, "A ticket", "implement", trail({}), { blockedBy })
 
         // when
-        const [line] = boardFrame({ at: undefined, rows: [blocked] }, WIDE).map(textOf)
+        const [line] = boardFrame({ at: undefined, run: undefined, rows: [blocked] }, WIDE).map(textOf)
 
         // then
         expect(line).toBe(`   14  ${TRAIL} | ${expected}`)
@@ -381,7 +393,7 @@ describe("boardFrame: what a ticket is blocked by", () => {
         const blocked = row(14, "A ticket", "implement", trail({}), { blockedBy: [12] })
 
         // when
-        const [line] = boardFrame({ at: undefined, rows: [blocked] }, WIDE)
+        const [line] = boardFrame({ at: undefined, run: undefined, rows: [blocked] }, WIDE)
 
         // then
         expect(spanFor(line, "blocked by #12")?.role).toBe("plain")
@@ -398,7 +410,7 @@ describe("boardFrame: a step gone quiet", () => {
         const busy = row(7, "A ticket", "implement", IMPLEMENTING, { elapsed: 58_000, quiet })
 
         // when
-        const [line] = boardFrame({ at: undefined, rows: [busy] }, WIDE)
+        const [line] = boardFrame({ at: undefined, run: undefined, rows: [busy] }, WIDE)
 
         // then
         expect(spanFor(line, "implement")?.role).toBe(role)
@@ -412,7 +424,7 @@ describe("boardFrame: a step gone quiet", () => {
         const busy = row(7, "A ticket", "implement", IMPLEMENTING, { elapsed: 58_000, quiet })
 
         // when
-        const [line] = boardFrame({ at: undefined, rows: [busy] }, WIDE)
+        const [line] = boardFrame({ at: undefined, run: undefined, rows: [busy] }, WIDE)
 
         // then
         expect(spanFor(line, "58s")?.role).toBe(role)
@@ -425,7 +437,9 @@ describe("boardFrame: a step gone quiet", () => {
         )
 
         // when
-        const [running, interrupted] = rows.map(one => boardFrame({ at: undefined, rows: [one] }, WIDE).map(textOf)[0])
+        const [running, interrupted] = rows.map(
+            one => boardFrame({ at: undefined, run: undefined, rows: [one] }, WIDE).map(textOf)[0],
+        )
 
         // then
         expect(interrupted).toBe(running)
@@ -438,7 +452,9 @@ describe("boardFrame: a step gone quiet", () => {
         )
 
         // when
-        const [writing, quiet] = rows.map(one => boardFrame({ at: undefined, rows: [one] }, WIDE).map(textOf)[0])
+        const [writing, quiet] = rows.map(
+            one => boardFrame({ at: undefined, run: undefined, rows: [one] }, WIDE).map(textOf)[0],
+        )
 
         // then
         expect(quiet).toBe(writing)
@@ -615,6 +631,7 @@ describe("boardWindow", () => {
     /** Thirteen tickets, which is the spec whose board leaked into scrollback (#66). */
     const TALL: BoardView = {
         at: AT,
+        run: undefined,
         rows: Array.from({ length: 13 }, (_, index) => row(21 + index, "A ticket", "implement", IMPLEMENTING)),
     }
 
@@ -835,8 +852,8 @@ describe("boardWindow", () => {
 describe("boardWhole", () => {
     const AT = "2026-09-15T11:18:38.314Z"
     const ROWS = Array.from({ length: 13 }, (_, index) => row(21 + index, "A ticket", "implement", IMPLEMENTING))
-    const TALL: BoardView = { at: AT, rows: ROWS }
-    const rowsOf = boardFrame({ at: undefined, rows: ROWS }, WIDE).map(textOf)
+    const TALL: BoardView = { at: AT, run: undefined, rows: ROWS }
+    const rowsOf = boardFrame({ at: undefined, run: undefined, rows: ROWS }, WIDE).map(textOf)
 
     it("should paint every line, in order, with the footer under the rows", () => {
         // given
@@ -882,7 +899,7 @@ describe("printedLines", () => {
 describe("boardFrame: what a row asks to be read at", () => {
     it("should hand a row out as the parts it is made of, each in a span of its own", () => {
         // given
-        const view: BoardView = { at: undefined, rows: [row(7, "A ticket", "implement", IMPLEMENTING)] }
+        const view: BoardView = { at: undefined, run: undefined, rows: [row(7, "A ticket", "implement", IMPLEMENTING)] }
 
         // when
         const [line] = boardFrame(view, WIDE)
@@ -922,6 +939,7 @@ describe("boardFrame: what a row asks to be read at", () => {
         // given
         const view: BoardView = {
             at: undefined,
+            run: undefined,
             rows: [row(7, "A ticket", "implement", trail({ resolve: standing }))],
         }
 
@@ -941,6 +959,7 @@ describe("boardFrame: what a row asks to be read at", () => {
         // given
         const view: BoardView = {
             at: undefined,
+            run: undefined,
             rows: [row(7, "A ticket", "merge", trail({ gate: "ok" }), { conclusion })],
         }
 
@@ -953,7 +972,7 @@ describe("boardFrame: what a row asks to be read at", () => {
 
     it("should read a ticket the run has brought to nothing yet as plain", () => {
         // given
-        const view: BoardView = { at: undefined, rows: [row(7, "A ticket", "implement", IMPLEMENTING)] }
+        const view: BoardView = { at: undefined, run: undefined, rows: [row(7, "A ticket", "implement", IMPLEMENTING)] }
 
         // when
         const [line] = boardFrame(view, WIDE)
@@ -967,7 +986,7 @@ describe("boardFrame: what a row asks to be read at", () => {
         const skipped = row(7, "A ticket", "implement", trail({ setup: "ok" }), { conclusion: "skipped" })
 
         // when
-        const [line] = boardFrame({ at: undefined, rows: [skipped] }, WIDE)
+        const [line] = boardFrame({ at: undefined, run: undefined, rows: [skipped] }, WIDE)
 
         // then
         expect(spanFor(line, "dead")?.role).toBe("skipped")
@@ -977,6 +996,7 @@ describe("boardFrame: what a row asks to be read at", () => {
         // given: every row a run has, verified and unverified, alongside every settled outcome
         const view: BoardView = {
             at: undefined,
+            run: undefined,
             rows: [
                 row(7, "A ticket", "merge", trail({ gate: "ok" }), { conclusion: "verified" }),
                 row(108, "Another", "merge", trail({ resolve: "conflicted", merge: "failed", fix: "skipped" })),

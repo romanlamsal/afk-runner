@@ -56,7 +56,7 @@ const ROW: BoardRow = {
     blockedBy: [],
 }
 
-const VIEW: BoardView = { at: "2026-09-15T11:18:38.314Z", rows: [ROW] }
+const VIEW: BoardView = { at: "2026-09-15T11:18:38.314Z", run: undefined, rows: [ROW] }
 
 const DRAINING: BoardNotice = { kind: "draining", line: "afk: interrupted — starting nothing new" }
 
@@ -69,6 +69,7 @@ const say = (board: TerminalBoard, notice: BoardNotice): void =>
 /** Thirteen tickets, which is the spec whose board leaked into scrollback (#66). */
 const TALL: BoardView = {
     at: VIEW.at,
+    run: undefined,
     rows: Array.from({ length: 13 }, (_, index) => ({ ...ROW, ticket: 21 + index })),
 }
 
@@ -1081,6 +1082,7 @@ describe("createTerminalBoard on a terminal", () => {
     /** Fourteen tickets, which is the spec whose notice piled up in scrollback. */
     const VIEW: BoardView = {
         at: "2026-09-29T14:55:17.814Z",
+        run: undefined,
         rows: Array.from({ length: 14 }, (_, index) => row(53 + index)),
     }
 
@@ -1299,6 +1301,7 @@ describe("createLineBoard", () => {
 
     const IMPLEMENTED: BoardView = {
         at: VIEW.at,
+        run: undefined,
         rows: VIEW.rows.map(row => ({
             ...row,
             steps: [
