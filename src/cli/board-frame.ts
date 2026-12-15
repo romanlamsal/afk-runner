@@ -8,7 +8,7 @@ import {
     dead,
     type SettledOutcome,
 } from "../domain/board.ts"
-import type { Conclusion, Step } from "../domain/events.ts"
+import type { Conclusion } from "../domain/events.ts"
 import { type Line, plain, type Role, type Span, widthOf } from "./board-span.ts"
 
 /**
@@ -108,35 +108,27 @@ const CONCLUSION_ROLES: Record<Conclusion, Role> = {
 const verdictOf = (row: BoardRow): Role => (row.conclusion === undefined ? "plain" : CONCLUSION_ROLES[row.conclusion])
 
 /**
- * What a run-level step is doing, in the words the operator reads. A step not named here is written
- * as its own name, which is still the truth about it.
- */
-const RUN_STEP_TEXT: Partial<Record<Step, string>> = {
-    plan: "planning",
-    prove: "proving spec base",
-    "pull-request": "writing pull request",
-}
-
-/** What sets the run-level line's parts off from one another. */
-const RUN_SEPARATOR = "·"
-
-/**
- * The run-level line: what the step is doing, then how long it has been at it, that nothing is
- * behind it any more, or what it came to and why. Wrapped rather than cut, like a notice: the reason a
- * proof went red is the one thing the operator needs off it.
+ * The run-level line, read the way a row is: the step's name as the log carries it, at its role —
+ * underlined while it runs, amber where nothing holds the run, red where it failed — then, set off
+ * as a row's end is, how long it has been going or why it came to what it did. Nothing else: the log
+ * says the step and when it started, and the line says no more than that (ADR-0030).
+ *
+ * Wrapped rather than cut, like a notice: the reason a proof went red is the one thing the operator
+ * needs off it.
  */
 const runLines = (run: BoardRunStep, width: number): readonly Line[] => {
-    // Read at a step's role, as a row's step would be: a run-level step is never quiet.
-    const role = roleOf(run, false)
-    const parts: (readonly Span[])[] = [
-        wordsOf(RUN_STEP_TEXT[run.step] ?? run.step, role),
-        ...(run.state === "settled" ? [wordsOf(run.outcome, role)] : []),
-        ...(run.state === "interrupted" ? [wordsOf("interrupted", role)] : []),
-        ...(run.state === "running" && run.elapsed !== undefined ? [[plain(elapsedText(run.elapsed))]] : []),
-        ...(run.state === "settled" && run.detail !== undefined ? [wordsOf(run.detail)] : []),
-    ]
+    const end =
+        run.state === "running" && run.elapsed !== undefined
+            ? elapsedText(run.elapsed)
+            : run.state === "settled"
+              ? run.detail
+              : undefined
     return wrapped(
-        parts.flatMap((part, index) => (index === 0 ? part : [plain(RUN_SEPARATOR), ...part])),
+        [
+            // A run-level step is never quiet: nothing asks when it last wrote.
+            { text: run.step, role: roleOf(run, false) },
+            ...(end === undefined ? [] : [plain(ROW_END), ...wordsOf(end)]),
+        ],
         width,
     )
 }
